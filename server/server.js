@@ -85,6 +85,7 @@ app.use('/api/rmas', rmasRoutes);
 app.use('/api/contract-prices', require('./routes/contract-prices'));
 app.use('/api/bexio', bexioRouter);
 app.use('/api/loans', require('./routes/loans'));
+app.use('/api/search', require('./routes/search'));
 
 // ─── Redirection racine ───────────────────────────────────────────────────────
 
