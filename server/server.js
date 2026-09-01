@@ -26,6 +26,11 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
+// Derrière Nginx : fait confiance au 1er proxy pour X-Forwarded-For / -Proto.
+// Nécessaire pour que req.ip soit la vraie IP client (rate limiting, logs)
+// et que le cookie `secure` soit posé correctement en production.
+app.set('trust proxy', 1);
+
 // ─── Sécurité (helmet, rate-limit) ────────────────────────────────────────────
 applySecurityMiddleware(app);
 
