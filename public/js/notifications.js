@@ -506,8 +506,8 @@ function renderNotifications(list) {
 
   container.innerHTML = list.map(n => {
     const { icon, cls } = iconMap[n.type] || iconMap.info;
-    const time = new Date(n.created_at).toLocaleString('fr-CH', {
-      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+    const time = kbParseDate(n.created_at).toLocaleString('fr-CH', {
+      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: KB_TZ
     });
     return `
       <div class="kb-notif-item ${n.is_read ? '' : 'unread'}"

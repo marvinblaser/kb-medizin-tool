@@ -114,7 +114,7 @@ async function loadRmas() {
     const SEUIL_JOURS = 30;
     const toArchive = allRmas.filter(r => {
       if (r.status !== 'Livraison + Facturation') return false;
-      const age = Math.floor((Date.now() - new Date(r.updated_at)) / 86400000);
+      const age = Math.floor((Date.now() - kbParseDate(r.updated_at)) / 86400000);
       return age >= SEUIL_JOURS;
     });
 
@@ -872,10 +872,7 @@ async function openRmaDetails(id) {
 
     const commentsHtml = allComments.length
       ? allComments.map(c => {
-          const dt = new Date(c.created_at).toLocaleString('fr-CH', {
-            day: '2-digit', month: '2-digit', year: 'numeric',
-            hour: '2-digit', minute: '2-digit'
-          });
+          const dt = kbFormatDateTime(c.created_at);
 
           if (c.is_system === 1) {
             // ── Commentaire système (changelog) ──────────────────────────────
@@ -1065,7 +1062,7 @@ async function openRmaDetails(id) {
               </div>
               <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-primary);font-size:11px;color:var(--text-tertiary);">
                 <i class="fas fa-clock" style="margin-right:4px;"></i>
-                Créé le ${new Date(rma.created_at).toLocaleString('fr-CH')}
+                Créé le ${kbFormatDateTime(rma.created_at)}
               </div>
             </div>
           </div>
@@ -1930,7 +1927,7 @@ function handleCardHover(ev, rmaId) {
             <div class="tooltip-comment">
               <div class="tooltip-comment-header">
                 <span class="tooltip-comment-author">${escapeHtml(c.user_name)}</span>
-                <span class="tooltip-comment-date">${new Date(c.created_at).toLocaleDateString('fr-CH')}</span>
+                <span class="tooltip-comment-date">${kbFormatDate(c.created_at)}</span>
               </div>
               <div class="tooltip-comment-text">${escapeHtml(c.comment)}</div>
             </div>`).join('')
@@ -2052,7 +2049,7 @@ async function loadDashboardStats() {
     const archivedRmas = allData.filter(r => r.status === 'Archives');
     const now          = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const doneThisMonth = allData.filter(r => r.status === 'Livraison + Facturation' && new Date(r.updated_at || r.created_at) >= startOfMonth).length;
+    const doneThisMonth = allData.filter(r => r.status === 'Livraison + Facturation' && kbParseDate(r.updated_at || r.created_at) >= startOfMonth).length;
     const transitCount  = activeRmas.filter(r => r.status === 'Transit vers Xion' || r.status === 'Transit vers KB').length;
 
     const setKpi = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
@@ -2107,7 +2104,7 @@ function renderAvgTime(rmas) {
   const now = Date.now();
   rmas.filter(r => r.status !== 'Archives').forEach(r => {
     if (!stageGroups[r.status]) stageGroups[r.status] = [];
-    stageGroups[r.status].push(Math.round((now - new Date(r.created_at).getTime()) / 86400000));
+    stageGroups[r.status].push(Math.round((now - kbParseDate(r.created_at).getTime()) / 86400000));
   });
   const rows = Object.entries(stageGroups).map(([stage, days]) => {
     const avg   = Math.round(days.reduce((a, b) => a + b, 0) / days.length);

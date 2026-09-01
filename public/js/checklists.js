@@ -683,7 +683,7 @@ function showNotification(msg, type='info') {
   c.appendChild(n); setTimeout(()=>n.remove(), 3000);
 }
 function debounce(f,w){let t;return function(...a){clearTimeout(t);t=setTimeout(()=>f.apply(this,a),w);};}
-function formatDate(d){return d?new Date(d).toLocaleDateString('fr-CH'):'-';}
+function formatDate(d){return d?kbFormatDate(d):'-';}
 function escapeHtml(t){if(!t)return'';const d=document.createElement('div');d.textContent=t;return d.innerHTML;}
 
 window.openChecklistModal = openChecklistModal;

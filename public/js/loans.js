@@ -1051,8 +1051,7 @@ function closeModal(id) {
 }
 
 function fmtDate(d) {
-  if (!d) return '—';
-  return new Intl.DateTimeFormat('fr-CH').format(new Date(d));
+  return kbFormatDate(d);
 }
 
 function escHtml(t) {

@@ -1723,7 +1723,7 @@ function escapeHtml(t) {
 }
 
 function formatDate(s) {
-  return s ? new Date(s).toLocaleDateString("fr-CH") : "-";
+  return s ? kbFormatDate(s) : "-";
 }
 
 function updatePagination(p) {

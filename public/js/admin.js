@@ -336,9 +336,7 @@ async function loadLogs(category = 'all') {
     if (!Array.isArray(logs)) return;
     document.getElementById('logs-tbody').innerHTML = logs.length
   ? logs.map(l => {
-      const date = new Date(l.created_at).toLocaleString('fr-CH', {
-        day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'
-      });
+      const date = kbFormatDateTime(l.created_at);
       return `
       <tr>
         <td style="font-size:var(--text-xs);color:var(--text-tertiary);white-space:nowrap;">${date}</td>
@@ -367,7 +365,7 @@ async function loadUsers() {
     if (!Array.isArray(users)) return;
     document.getElementById('users-tbody').innerHTML = users.map(u => {
       const lastLogin = u.last_login_at
-        ? new Date(u.last_login_at).toLocaleString('fr-CH', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' })
+        ? kbFormatDateTime(u.last_login_at)
         : '—';
       return `
       <tr>
@@ -1033,8 +1031,8 @@ async function deleteMaterial(id) {
 
 
 function updateSelectOptions(eid,items){const s=document.getElementById(eid);if(s)s.innerHTML='<option value="">--</option>'+items.map(i=>`<option value="${escapeHtml(i.name)}">${escapeHtml(i.name)}</option>`).join('');}
-function formatDate(s){return s?new Date(s).toLocaleDateString('fr-CH'):'-';}
-function formatDateTime(s){return s?new Date(s).toLocaleString('fr-CH'):'-';}
+function formatDate(s){return s?kbFormatDate(s):'-';}
+function formatDateTime(s){return s?kbFormatDateTime(s):'-';}
 function escapeHtml(t){return t?t.toString().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;"):'';}
 
 async function loadBexioStatus() {
@@ -1052,9 +1050,9 @@ async function loadBexioStatus() {
     }
  
     if (data.last_sync) {
-      const dt = new Date(data.last_sync);
+      const dt = kbParseDate(data.last_sync);
       el.innerHTML = `<i class="fas fa-check-circle" style="color:var(--color-success)"></i>
-        Dernière sync : ${dt.toLocaleDateString('fr-CH')} à ${dt.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' })}
+        Dernière sync : ${dt.toLocaleDateString('fr-CH', { timeZone: KB_TZ })} à ${dt.toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit', timeZone: KB_TZ })}
         · ${data.synced_materials} articles Bexio`;
     } else {
       el.innerHTML = '<i class="fas fa-info-circle" style="color:var(--color-info)"></i> Jamais synchronisé';

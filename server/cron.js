@@ -1,6 +1,11 @@
 // server/cron.js
 const { db } = require('./config/database');
 
+// Date "YYYY-MM-DD" dans le fuseau de référence du site (Europe/Paris).
+// toISOString() donnerait la date UTC : fausse entre minuit et 1-2h du matin.
+const parisDateStr = (d = new Date()) =>
+    d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+
 // ─── Persistance des dates de dernière exécution ─────────────────────────────
 // Stockées dans app_settings (et non en mémoire) pour ne PAS renvoyer les
 // mêmes notifications à chaque redémarrage du serveur.
@@ -19,7 +24,7 @@ const setSetting = (key, value) => {
 };
 
 const checkExpirations = () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = parisDateStr();
 
     // Sécurité : on ne lance les alertes qu'une seule fois par jour (persisté en DB)
     getSetting('cron_last_expiration_check', (lastRunDate) => {
@@ -31,7 +36,7 @@ const checkExpirations = () => {
     const getTargetDate = (daysToAdd) => {
         const d = new Date();
         d.setDate(d.getDate() + daysToAdd);
-        return d.toISOString().split('T')[0];
+        return parisDateStr(d);
     };
 
     const in30 = getTargetDate(30);
@@ -106,7 +111,7 @@ const checkExpirations = () => {
 };
 
 const checkLoanReminders = () => {
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = parisDateStr();
 
   // Garde-fou journalier persisté : sans lui, les mêmes rappels partaient
   // à chaque passage horaire du setInterval (24 doublons par jour).
@@ -116,7 +121,7 @@ const checkLoanReminders = () => {
   // J-3 : retour prévu dans 3 jours
   const in3Days = new Date();
   in3Days.setDate(in3Days.getDate() + 3);
-  const in3Str = in3Days.toISOString().split('T')[0];
+  const in3Str = parisDateStr(in3Days);
  
   // Prêts en retard depuis exactement 7 jours (rappel hebdo)
   const minus7 = new Date();
@@ -239,7 +244,7 @@ const checkTicketEscalation = () => {
 const syncBexioIfNeeded = async () => {
     if (!process.env.BEXIO_API_TOKEN) return; // Token non configuré → skip
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = parisDateStr();
     const lastBexioDate = await new Promise((res) => getSetting('cron_last_bexio_sync', res));
     if (lastBexioDate === todayStr) return; // Déjà fait aujourd'hui (persisté en DB)
 

@@ -619,9 +619,7 @@ function renderPlanning(apiData) {
 }
  
 function fmtDate(d) {
-    if (!d) return '—';
-    const dt = new Date(d);
-    return new Intl.DateTimeFormat('fr-CH').format(dt);
+    return kbFormatDate(d);
 }
  
 // Tri Planning
@@ -886,9 +884,7 @@ async function loadClientHistory(id) {
         if (type === 'pret')    return `/loans.html?open=${linkId}`;
     };
  
-    const fmtDate = d => d ? new Date(d).toLocaleDateString('fr-CH', {
-      day: '2-digit', month: '2-digit', year: 'numeric'
-    }) : '—';
+    const fmtDate = d => kbFormatDate(d);
  
     // Groupement par mois
     const byMonth = {};
@@ -1159,7 +1155,7 @@ function showNotification(message, type = 'info') {
 }
 function debounce(f,w){let t;return function(...a){clearTimeout(t);t=setTimeout(()=>f.apply(this,a),w);};}
 function escapeHtml(t){if(!t)return '';return t.toString().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
-function formatDate(s){return s?new Date(s).toLocaleDateString('fr-CH'):'-';}
+function formatDate(s){return s?kbFormatDate(s):'-';}
 function updatePagination(p){ document.getElementById('pagination-info').textContent = `Page ${p.page} sur ${p.totalPages}`; document.getElementById('prev-page').disabled = p.page <= 1; document.getElementById('next-page').disabled = p.page >= p.totalPages; }
 function changePage(delta) { currentPage += delta; loadData(); }
 function resetFilters() { currentFilters = { search:'', canton:'', sector:'' }; loadData(); }

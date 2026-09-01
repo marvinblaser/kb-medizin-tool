@@ -1164,17 +1164,11 @@ function escHtml(t) {
 }
 
 function fmtDate(d) {
-  if (!d) return '—';
-  const dt = new Date(d);
-  return new Intl.DateTimeFormat('fr-CH').format(dt);
+  return kbFormatDate(d);
 }
 
 function timeAgo(d) {
-  const diff = Math.round((Date.now() - new Date(d)) / 60000);
-  if (diff < 1)    return 'À l\'instant';
-  if (diff < 60)   return `Il y a ${diff} min`;
-  if (diff < 1440) return `Il y a ${Math.round(diff/60)}h`;
-  return `Il y a ${Math.round(diff/1440)}j`;
+  return kbTimeAgo(d);
 }
 
 function setText(id, val) {

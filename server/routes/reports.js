@@ -332,7 +332,9 @@ const saveReportData = async (req, res, reportId, isUpdate) => {
     }
 
     if (!isUpdate) {
-      const reportNumber = `${new Date().getFullYear()}-${String(finalId).padStart(4, '0')}`;
+      // Année en heure de Paris (fr-CA donne "YYYY-MM-DD")
+      const parisYear = new Date().toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }).slice(0, 4);
+      const reportNumber = `${parisYear}-${String(finalId).padStart(4, '0')}`;
       await run('UPDATE reports SET report_number = ? WHERE id = ?', [reportNumber, finalId]);
     }
 

@@ -479,5 +479,5 @@ function sectionHeaderRow(title) { return `<tr><td colspan="3" class="section-he
 function emptyRowWithLines() { return `<tr><td colspan="3" style="height:15px; border-right:1px solid #000;"></td><td style="border-right:1px solid #000;"></td><td></td></tr>`; }
 function setText(id, txt) { const e = document.getElementById(id); if(e) e.innerText = txt||''; }
 function fmt(num) { if (num === undefined || num === null || num === '') return ''; return parseFloat(num).toFixed(2); }
-function formatDate(d) { if(!d) return ''; return new Date(d).toLocaleDateString('fr-CH'); }
+function formatDate(d) { if(!d) return ''; return kbFormatDate(d); }
 function getInitials(name) { if(!name) return ''; const p=name.trim().split(/\s+/); if(p.length===1 && p[0].length>1) return p[0].substring(0,2).toUpperCase(); return p.map(x=>x[0]).join('.').toUpperCase(); }

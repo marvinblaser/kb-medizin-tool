@@ -57,7 +57,7 @@ function ageDays(dateStr) {
     return (Date.now() - d.getTime()) / 86400000;
 }
 
-function formatShortDate(d) { return d ? new Date(d).toLocaleDateString('fr-CH') : '—'; }
+function formatShortDate(d) { return kbFormatDate(d); }
 
 function scrollChatToBottom() {
     const scroller = document.querySelector('.detail-scroll');
@@ -836,7 +836,7 @@ async function selectTicket(id) {
     else if (window.slimEquipView) window.slimEquipView.setSelected('');
 
     document.getElementById('v-meta').textContent =
-        `Créé par ${t.creator_name || '—'} le ${parseDbDate(t.created_at).toLocaleString('fr-CH')} (${timeAgo(t.created_at)})`;
+        `Créé par ${t.creator_name || '—'} le ${parseDbDate(t.created_at).toLocaleString('fr-CH', { timeZone: KB_TZ })} (${timeAgo(t.created_at)})`;
     document.getElementById('v-desc').innerText = t.description;
 
     document.getElementById('v-edit-title').value = t.title;
@@ -882,7 +882,7 @@ async function refreshOpenTicket(id, { reports = false } = {}) {
         document.getElementById('v-title').innerText = t.title;
         document.getElementById('v-id-badge').textContent = `#${t.id}`;
         document.getElementById('v-meta').textContent =
-            `Créé par ${t.creator_name || '—'} le ${parseDbDate(t.created_at).toLocaleString('fr-CH')} (${timeAgo(t.created_at)})`;
+            `Créé par ${t.creator_name || '—'} le ${parseDbDate(t.created_at).toLocaleString('fr-CH', { timeZone: KB_TZ })} (${timeAgo(t.created_at)})`;
         if (document.getElementById('v-edit-zone').style.display === 'none') {
             document.getElementById('v-desc').innerText = t.description;
         }
@@ -906,7 +906,7 @@ function renderComments(comments) {
     const commentsDiv = document.getElementById('v-comments');
     commentsDiv.innerHTML = comments.length
         ? comments.map(c => {
-            const dt = parseDbDate(c.created_at).toLocaleString('fr-CH');
+            const dt = parseDbDate(c.created_at).toLocaleString('fr-CH', { timeZone: KB_TZ });
 
             if (c.is_system === 1) return `
     <div class="comment-system">

@@ -48,9 +48,11 @@ const cleanOldBackups = () => {
 const performBackup = () => {
     ensureDir(backupDir);
 
-    // Formatage de la date YYYY-MM-DD_HH-MM
+    // Formatage de la date YYYY-MM-DD_HH-MM-SS en heure de Paris
+    // (sv-SE donne le format "YYYY-MM-DD HH:MM:SS")
     const date = new Date();
-    const dateStr = date.toISOString().replace(/T/, '_').replace(/\..+/, '').replace(/:/g, '-');
+    const dateStr = date.toLocaleString('sv-SE', { timeZone: 'Europe/Paris' })
+        .replace(' ', '_').replace(/:/g, '-');
     const destName = `database_${dateStr}.db`;
     const destPath = path.join(backupDir, destName);
 
