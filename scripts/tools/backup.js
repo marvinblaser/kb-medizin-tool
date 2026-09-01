@@ -3,11 +3,12 @@ const fs = require('fs');
 const path = require('path');
 
 // --- CONFIGURATION ---
+// Le script vit dans scripts/tools/ : les chemins remontent à la racine du projet.
 // Chemin vers votre base de données actuelle
-const sourceDB = path.join(__dirname, 'server/database.db');
+const sourceDB = path.join(__dirname, '../../server/database.db');
 
 // Dossier où stocker les backups (créé automatiquement s'il n'existe pas)
-const backupDir = path.join(__dirname, 'backups');
+const backupDir = path.join(__dirname, '../../backups');
 
 // Nombre de jours à garder avant suppression automatique
 const RETENTION_DAYS = 7;
