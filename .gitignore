@@ -4,3 +4,6 @@ sessions.db
 .env
 npm-debug.log
 .DS_Store
+uploads/
+public/uploads/
+backups/

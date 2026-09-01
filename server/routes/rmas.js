@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const log = require('../utils/logger');
 
 // ─── UPLOADS ──────────────────────────────────────────────────────────────────
-const UPLOAD_DIR = path.resolve(__dirname, '../../public/uploads/rmas');
+const UPLOAD_DIR = path.resolve(__dirname, '../../uploads/rmas');
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const storage = multer.diskStorage({

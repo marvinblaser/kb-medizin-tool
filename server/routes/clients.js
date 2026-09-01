@@ -24,7 +24,7 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
 });
 
-const CONTRACT_DIR = path.resolve(__dirname, '../../public/uploads/contracts');
+const CONTRACT_DIR = path.resolve(__dirname, '../../uploads/contracts');
 if (!fs.existsSync(CONTRACT_DIR)) fs.mkdirSync(CONTRACT_DIR, { recursive: true });
 
 const contractStorage = multer.diskStorage({

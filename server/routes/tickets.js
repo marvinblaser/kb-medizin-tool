@@ -26,7 +26,7 @@ const safeBlockedReason = (status, reason) =>
   status === 'Bloqué' && BLOCKED_REASONS.includes(reason) ? reason : null;
 
 // ─── UPLOADS ──────────────────────────────────────────────────────────────────
-const UPLOAD_DIR = path.resolve(__dirname, '../../public/uploads/tickets');
+const UPLOAD_DIR = path.resolve(__dirname, '../../uploads/tickets');
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const storage = multer.diskStorage({

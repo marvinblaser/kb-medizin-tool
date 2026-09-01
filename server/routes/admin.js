@@ -41,7 +41,7 @@ const safeFilename = (prefix, originalname) => {
 
 const storageAvatar = multer.diskStorage({
   destination: (req, file, cb) => {
-    const dir = path.join(__dirname, '../../public/uploads/avatars');
+    const dir = path.join(__dirname, '../../uploads/avatars');
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
   },

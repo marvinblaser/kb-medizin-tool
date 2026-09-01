@@ -62,11 +62,14 @@ app.use(
   })
 );
 
+// ─── Fichiers uploadés (protégés par session) ─────────────────────────────────
+// Contrats, pièces jointes et avatars contiennent des données clients :
+// ils vivent HORS de public/ et exigent une session valide.
+// Monté AVANT le static public pour qu'aucun /uploads/* ne parte sans auth.
+app.use('/uploads', authMiddleware.requireAuth, express.static(path.join(__dirname, '../uploads')));
+
 // ─── Fichiers statiques ────────────────────────────────────────────────────────
 app.use(express.static(path.join(__dirname, '../public')));
-
-// Une seule route pour les uploads (évite les ambiguïtés)
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ─── Routes API ───────────────────────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
