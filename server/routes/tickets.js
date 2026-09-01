@@ -11,6 +11,9 @@ const { toInt, isNonEmptyString, requireFields }  = require('../utils/validators
 const { sendMail } = require('../utils/mailer');
 const log = require('../utils/logger'); // ← AJOUT
 
+// URL publique de l'application (liens dans les e-mails)
+const APP_URL = (process.env.APP_URL || 'https://app.kbmed.ch').replace(/\/+$/, '');
+
 // ─── CATÉGORIES (gérées depuis l'admin, table ticket_categories) ────────────────
 const validateCategory = (name, cb) => {
   if (!name) return cb(null);
@@ -66,7 +69,7 @@ const notifyMention = (commentText, ticketId, ticketTitle) => {
             <h2 style="color:#0f172a;border-bottom:2px solid #2563eb;padding-bottom:10px;">Bonjour ${user.name},</h2>
             <p>Vous avez été mentionné dans le ticket : <strong>${ticketTitle}</strong>.</p>
             <div style="padding:15px;background:#f8fafc;border-left:4px solid #2563eb;font-style:italic;margin:20px 0;">"${commentText}"</div>
-            <a href="https://app.kbmed.ch/tickets.html?open=${ticketId}" style="background:#2563eb;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;">Ouvrir le ticket</a>
+            <a href="${APP_URL}/tickets.html?open=${ticketId}" style="background:#2563eb;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;">Ouvrir le ticket</a>
           </div>`;
           sendMail(user.email, subject, htmlMsg);
         }
@@ -229,7 +232,7 @@ router.post('/', requireStaff, (req, res, next) => {
                     <p><strong>Sujet :</strong> ${title}</p>
                     <p><strong>Priorité :</strong> ${safePriority === 'Urgente' ? '🚨 Urgente' : safePriority}</p>
                   </div>
-                  <a href="https://app.kbmed.ch/tickets.html?open=${ticketId}" style="background:#2563eb;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;">Voir le ticket</a>
+                  <a href="${APP_URL}/tickets.html?open=${ticketId}" style="background:#2563eb;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;">Voir le ticket</a>
                 </div>`;
                 sendMail(emailList, subject, htmlMsg);
               }
@@ -472,7 +475,7 @@ router.put('/:id', requireStaff, (req, res, next) => {
                       <p><strong>Statut :</strong> ${status}</p>
                       <p><strong>Priorité :</strong> ${safePriority}</p>
                     </div>
-                    <a href="https://app.kbmed.ch/tickets.html?open=${id}" style="background:#2563eb;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;">Accéder au ticket</a>
+                    <a href="${APP_URL}/tickets.html?open=${id}" style="background:#2563eb;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;font-weight:bold;display:inline-block;">Accéder au ticket</a>
                   </div>`;
                   sendMail(user.email, subject, htmlMsg);
                 }
