@@ -180,11 +180,12 @@ Le système de migrations s'exécute automatiquement au boot :
 Pour activer les notifications par email, remplis ces variables dans `.env` :
 
 ```env
-MAIL_HOST=smtp.ton-fournisseur.com
-MAIL_PORT=587
-MAIL_USER=ton@email.com
-MAIL_PASS=ton-mot-de-passe
+SMTP_HOST=smtp.ton-fournisseur.com
+SMTP_PORT=587
+SMTP_USER=ton@email.com
+SMTP_PASS=ton-mot-de-passe
 MAIL_FROM=KB Med <noreply@kbmed.ch>
+APP_URL=https://app.kbmed.ch   # URL utilisée dans les liens des e-mails
 ```
 
 Sans configuration SMTP, l'application fonctionne mais les emails ne seront pas envoyés (tu verras des erreurs dans la console, c'est normal).
@@ -202,8 +203,8 @@ Sans configuration SMTP, l'application fonctionne mais les emails ne seront pas 
 
 ### Rate limiting
 
-- **Login** : 10 tentatives / 15 min par IP
-- **API globale** : 500 requêtes / 15 min par IP
+- **Login** : 20 tentatives **échouées** / 15 min par IP (les connexions réussies ne comptent pas)
+- **API globale** : 5000 requêtes / 15 min par IP (volontairement large : les utilisateurs du bureau partagent la même IP)
 
 Configurable dans `server/middleware/security.js`.
 
