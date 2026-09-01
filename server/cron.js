@@ -1,14 +1,28 @@
 // server/cron.js
 const { db } = require('./config/database');
 
-// Variable pour mémoriser le dernier jour d'exécution (évite de spammer à chaque redémarrage)
-let lastRunDate = null;
-let lastBexioDate  = null; // ← nouveau
+// ─── Persistance des dates de dernière exécution ─────────────────────────────
+// Stockées dans app_settings (et non en mémoire) pour ne PAS renvoyer les
+// mêmes notifications à chaque redémarrage du serveur.
+const getSetting = (key, cb) => {
+    db.get('SELECT value FROM app_settings WHERE key = ?', [key], (err, row) => {
+        cb(err ? null : (row ? row.value : null));
+    });
+};
+
+const setSetting = (key, value) => {
+    db.run(
+        `INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)`,
+        [key, value],
+        (err) => { if (err) console.error(`[CRON] Erreur sauvegarde ${key}:`, err.message); }
+    );
+};
 
 const checkExpirations = () => {
     const todayStr = new Date().toISOString().split('T')[0];
-    
-    // Sécurité : on ne lance les alertes qu'une seule fois par jour
+
+    // Sécurité : on ne lance les alertes qu'une seule fois par jour (persisté en DB)
+    getSetting('cron_last_expiration_check', (lastRunDate) => {
     if (lastRunDate === todayStr) return;
 
     console.log("⏳ [CRON] Vérification des expirations de machines...");
@@ -85,14 +99,20 @@ const checkExpirations = () => {
             });
         }
 
-        lastRunDate = todayStr; // On valide que le job a été fait pour aujourd'hui
+        setSetting('cron_last_expiration_check', todayStr); // Job fait pour aujourd'hui
         console.log(`✅ [CRON] Vérification terminée. ${rows ? rows.length : 0} alertes envoyées.`);
+    });
     });
 };
 
 const checkLoanReminders = () => {
   const todayStr = new Date().toISOString().split('T')[0];
- 
+
+  // Garde-fou journalier persisté : sans lui, les mêmes rappels partaient
+  // à chaque passage horaire du setInterval (24 doublons par jour).
+  getSetting('cron_last_loan_reminder', (lastRun) => {
+  if (lastRun === todayStr) return;
+
   // J-3 : retour prévu dans 3 jours
   const in3Days = new Date();
   in3Days.setDate(in3Days.getDate() + 3);
@@ -117,8 +137,10 @@ const checkLoanReminders = () => {
   `;
  
   db.all(sql, [in3Str, todayStr, todayStr, todayStr], (err, loans) => {
-    if (err || !loans?.length) return;
- 
+    if (err) return;
+    setSetting('cron_last_loan_reminder', todayStr); // Job fait pour aujourd'hui
+    if (!loans?.length) return;
+
     // Qui notifier : admins + secrétaires
     db.all("SELECT id FROM users WHERE role IN ('admin', 'secretary') AND is_active = 1", [], (err, users) => {
       if (err || !users?.length) return;
@@ -150,6 +172,7 @@ const checkLoanReminders = () => {
  
       console.log(`✅ [CRON] ${loans.length} rappel(s) prêt(s) envoyé(s).`);
     });
+  });
   });
 };
 
@@ -217,14 +240,15 @@ const syncBexioIfNeeded = async () => {
     if (!process.env.BEXIO_API_TOKEN) return; // Token non configuré → skip
 
     const todayStr = new Date().toISOString().split('T')[0];
-    if (lastBexioDate === todayStr) return; // Déjà fait aujourd'hui
+    const lastBexioDate = await new Promise((res) => getSetting('cron_last_bexio_sync', res));
+    if (lastBexioDate === todayStr) return; // Déjà fait aujourd'hui (persisté en DB)
 
     try {
         console.log('⏳ [CRON] Sync Bexio automatique...');
         const { syncBexio } = require('./routes/bexio');
         const result = await syncBexio();
         console.log(`✅ [CRON] Bexio sync : ${result.message}`);
-        lastBexioDate = todayStr;
+        setSetting('cron_last_bexio_sync', todayStr);
     } catch (e) {
         console.error('❌ [CRON] Bexio sync échouée:', e.message);
     }
