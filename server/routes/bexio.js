@@ -279,14 +279,16 @@ async function syncBexio() {
     }
   }
 
-  // Log dans activity_logs
+  // Log dans activity_logs (user_id NULL = action système)
   try {
     await dbRun(
-      `INSERT INTO activity_logs (user_id, action, entity_type, entity_id, details)
-       VALUES (0, 'BEXIO_SYNC', 'Material', 0, ?)`,
+      `INSERT INTO activity_logs (user_id, action, entity, entity_id, details)
+       VALUES (NULL, 'BEXIO_SYNC', 'matériel', NULL, ?)`,
       [JSON.stringify({ total: articles.length, created, updated, skipped, errors })]
     );
-  } catch {}
+  } catch (logErr) {
+    console.error('⚠️  Bexio sync : échec du log activity_logs :', logErr.message);
+  }
 
   const result = {
     success: true,
