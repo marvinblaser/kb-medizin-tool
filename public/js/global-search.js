@@ -198,13 +198,13 @@
     return m && m.classList.contains('open');
   }
 
-  // Ouvre le résultat n° idx (nouvel onglet si le backend le demande)
+  // Ouvre le résultat n° idx (nouvel onglet si le backend le demande —
+  // dans ce cas la recherche reste ouverte pour enchaîner les consultations)
   function goTo(idx) {
     const item = flatResults[idx];
     if (!item) return;
     if (item.newTab) {
       window.open(item.link, '_blank');
-      closeSearch();
     } else {
       window.location.href = item.link;
     }

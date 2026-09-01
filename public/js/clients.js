@@ -43,15 +43,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Note: On attend explicitement que la fiche soit ouverte pour lancer la modale RDV
         await openClientDetails(clientToOpen);
 
-        // Focus sur un équipement précis (arrivée depuis la recherche globale)
+        // Ouverture d'un équipement précis (arrivée depuis la recherche globale)
         if (eqToFocus) {
             setTimeout(() => {
                 const card = document.querySelector(`.eq-card-pro[data-eq-id="${eqToFocus}"]`);
                 if (card) {
                     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    card.style.transition = 'box-shadow .3s';
-                    card.style.boxShadow = '0 0 0 3px var(--color-primary, #2c5aa0)';
-                    setTimeout(() => { card.style.boxShadow = ''; }, 2500);
+                    // Le 1er bouton de la carte est le crayon → ouvre la fiche équipement
+                    const editBtn = card.querySelector('button');
+                    if (editBtn) editBtn.click();
                 }
             }, 300);
         }
