@@ -17,16 +17,31 @@ router.get('/', requireStaff, async (req, res, next) => {
   const q = (req.query.q || '').trim();
   if (q.length < 2) return res.json({});
 
-  const like = `%${q}%`;
+  // Recherche mot à mot : chaque mot doit apparaître dans AU MOINS un des
+  // champs, peu importe l'ordre et les espaces (les données contiennent
+  // parfois des doubles espaces).
+  const words = q.split(/\s+/).filter(Boolean).slice(0, 6);
+  const whereWords = (cols) => ({
+    clause: words.map(() => '(' + cols.map((c) => `${c} LIKE ?`).join(' OR ') + ')').join(' AND '),
+    params: words.flatMap((w) => cols.map(() => `%${w}%`)),
+  });
 
   try {
+    const wClients   = whereWords(['cabinet_name', 'contact_name', 'city', 'email', 'phone']);
+    const wEquipment = whereWords(['ce.serial_number', 'ec.name', 'ec.brand']);
+    const wTickets   = whereWords(['t.title', 't.description']);
+    const wReports   = whereWords(['report_number', 'cabinet_name', 'work_type']);
+    const wRmas      = whereWords(['r.rma_number', 'r.title', 'r.description']);
+    const wLoans     = whereWords(['d.name', 'd.brand', 'd.serial_number']);
+    const wMaterials = whereWords(['name', 'product_code']);
+
     const [clients, equipment, tickets, reports, rmas, loans, materials] = await Promise.all([
       dbAll(
         `SELECT id, cabinet_name, contact_name, city
          FROM clients
-         WHERE cabinet_name LIKE ? OR contact_name LIKE ? OR city LIKE ? OR email LIKE ? OR phone LIKE ?
+         WHERE ${wClients.clause}
          ORDER BY cabinet_name LIMIT ${LIMIT}`,
-        [like, like, like, like, like]
+        wClients.params
       ),
       dbAll(
         `SELECT ce.id, ce.serial_number, ec.brand, ec.name AS eq_name,
@@ -34,48 +49,48 @@ router.get('/', requireStaff, async (req, res, next) => {
          FROM client_equipment ce
          JOIN equipment_catalog ec ON ce.equipment_id = ec.id
          JOIN clients c ON ce.client_id = c.id
-         WHERE ce.serial_number LIKE ? OR ec.name LIKE ? OR ec.brand LIKE ?
+         WHERE ${wEquipment.clause}
          ORDER BY ec.brand, ec.name LIMIT ${LIMIT}`,
-        [like, like, like]
+        wEquipment.params
       ),
       dbAll(
         `SELECT t.id, t.title, t.status, c.cabinet_name
          FROM tickets t
          LEFT JOIN clients c ON t.client_id = c.id
-         WHERE t.title LIKE ? OR t.description LIKE ? OR CAST(t.id AS TEXT) = ?
+         WHERE (${wTickets.clause}) OR CAST(t.id AS TEXT) = ?
          ORDER BY t.created_at DESC LIMIT ${LIMIT}`,
-        [like, like, q.replace('#', '')]
+        [...wTickets.params, q.replace('#', '')]
       ),
       dbAll(
         `SELECT id, report_number, cabinet_name, status, work_type
          FROM reports
-         WHERE report_number LIKE ? OR cabinet_name LIKE ? OR work_type LIKE ?
+         WHERE ${wReports.clause}
          ORDER BY created_at DESC LIMIT ${LIMIT}`,
-        [like, like, like]
+        wReports.params
       ),
       dbAll(
         `SELECT r.id, r.rma_number, r.title, r.status, c.cabinet_name
          FROM rmas r
          LEFT JOIN clients c ON r.client_id = c.id
-         WHERE r.rma_number LIKE ? OR r.title LIKE ? OR r.description LIKE ?
+         WHERE ${wRmas.clause}
          ORDER BY r.created_at DESC LIMIT ${LIMIT}`,
-        [like, like, like]
+        wRmas.params
       ),
       dbAll(
         `SELECT l.id, l.status, d.name AS device_name, d.brand, d.serial_number, c.cabinet_name
          FROM loans l
          LEFT JOIN loan_devices d ON l.device_id = d.id
          LEFT JOIN clients c ON l.client_id = c.id
-         WHERE d.name LIKE ? OR d.brand LIKE ? OR d.serial_number LIKE ?
+         WHERE ${wLoans.clause}
          ORDER BY l.created_at DESC LIMIT ${LIMIT}`,
-        [like, like, like]
+        wLoans.params
       ),
       dbAll(
         `SELECT id, name, product_code, unit_price
          FROM materials
-         WHERE name LIKE ? OR product_code LIKE ?
+         WHERE ${wMaterials.clause}
          ORDER BY name LIMIT ${LIMIT}`,
-        [like, like]
+        wMaterials.params
       ),
     ]);
 
@@ -88,7 +103,7 @@ router.get('/', requireStaff, async (req, res, next) => {
       equipment: equipment.map((e) => ({
         label: `${e.brand || ''} ${e.eq_name || ''}`.trim() + (e.serial_number ? ` — SN ${e.serial_number}` : ''),
         sub: e.cabinet_name,
-        link: `/clients.html?open=${e.client_id}`,
+        link: `/clients.html?open=${e.client_id}&eq=${e.id}`,
       })),
       tickets: tickets.map((t) => ({
         label: `#${t.id} ${t.title}`,
@@ -99,6 +114,7 @@ router.get('/', requireStaff, async (req, res, next) => {
         label: `${r.report_number || `Rapport ${r.id}`} — ${r.cabinet_name}`,
         sub: [r.work_type, r.status].filter(Boolean).join(' · '),
         link: `/report-view.html?id=${r.id}`,
+        newTab: true, // le rapport s'ouvre dans un nouvel onglet
       })),
       rmas: rmas.map((r) => ({
         label: r.title || r.rma_number || `RMA ${r.id}`,
@@ -113,7 +129,7 @@ router.get('/', requireStaff, async (req, res, next) => {
       materials: materials.map((m) => ({
         label: m.name,
         sub: [m.product_code, m.unit_price ? `${m.unit_price.toFixed(2)} CHF` : null].filter(Boolean).join(' · '),
-        link: '/admin.html',
+        link: `/admin.html?tab=materials&hl=${m.id}`,
       })),
     });
   } catch (err) { next(err); }

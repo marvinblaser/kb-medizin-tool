@@ -5,6 +5,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupTabs();
   await loadAllData();
 
+  // Liens profonds (recherche globale) : /admin.html?tab=materials&hl=<id>
+  const kbParams = new URLSearchParams(window.location.search);
+  const kbTab = kbParams.get('tab');
+  const kbHl = kbParams.get('hl');
+  if (kbTab) {
+    window.history.replaceState({}, document.title, '/admin.html');
+    const tabBtn = document.querySelector(`#admin-tabs .nav-text-btn[data-tab="${kbTab}"]`);
+    if (tabBtn && tabBtn.style.display !== 'none') tabBtn.click();
+    if (kbTab === 'materials' && kbHl) {
+      setTimeout(() => {
+        const row = document.querySelector(`#materials-tbody tr[data-mid="${kbHl}"]`);
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.style.transition = 'background .3s';
+          row.style.background = 'var(--color-info-bg, rgba(37,99,235,.15))';
+          setTimeout(() => { row.style.background = ''; }, 2500);
+        }
+      }, 700);
+    }
+  }
+
   const safeAddListener = (id, event, handler) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener(event, handler);
@@ -993,7 +1014,7 @@ async function loadMaterials() {
   const d = await r.json();
 
   document.getElementById('materials-tbody').innerHTML = d.map(m => `
-    <tr>
+    <tr data-mid="${m.id}">
       <td><strong>${escapeHtml(m.name)}</strong></td>
       <td>
         <code>${escapeHtml(m.product_code)}</code>

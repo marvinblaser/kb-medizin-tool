@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
     const clientToOpen = urlParams.get('open');
     const editRdvId = urlParams.get('edit_rdv');
+    const eqToFocus = urlParams.get('eq');
     const viewParam = urlParams.get('view');
 
     if(viewParam === 'planning') {
@@ -40,7 +41,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Ouverture Fiche Client
         // Note: On attend explicitement que la fiche soit ouverte pour lancer la modale RDV
-        await openClientDetails(clientToOpen); 
+        await openClientDetails(clientToOpen);
+
+        // Focus sur un équipement précis (arrivée depuis la recherche globale)
+        if (eqToFocus) {
+            setTimeout(() => {
+                const card = document.querySelector(`.eq-card-pro[data-eq-id="${eqToFocus}"]`);
+                if (card) {
+                    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    card.style.transition = 'box-shadow .3s';
+                    card.style.boxShadow = '0 0 0 3px var(--color-primary, #2c5aa0)';
+                    setTimeout(() => { card.style.boxShadow = ''; }, 2500);
+                }
+            }, 300);
+        }
 
         // Ouverture Modale RDV (si demandé)
         if (editRdvId) {
@@ -815,7 +829,7 @@ async function loadClientEquipment(id) {
                      
                 const jsonEq = JSON.stringify(eq).replace(/"/g, '&quot;');
                 fullHtml += `
-                <div class="eq-card-pro" style="border-left-color:${color}; ${eq.is_secondary === 1 ? 'background:#f8fafc; opacity:0.8;' : ''}">
+                <div class="eq-card-pro" data-eq-id="${eq.id}" style="border-left-color:${color}; ${eq.is_secondary === 1 ? 'background:#f8fafc; opacity:0.8;' : ''}">
                     <div class="eq-info">
                         <h4 class="eq-title">${escapeHtml(eq.final_name)}</h4>
                         <p class="eq-sub">${escapeHtml(eq.final_brand)} • S/N: ${escapeHtml(eq.serial_number||'-')}</p>

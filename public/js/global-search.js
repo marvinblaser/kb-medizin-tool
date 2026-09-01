@@ -172,8 +172,7 @@
       else if (e.key === 'ArrowUp' || e.keyCode === 38) { e.preventDefault(); moveActive(-1); }
       else if (e.key === 'Enter' || e.keyCode === 13) {
         e.preventDefault();
-        const item = flatResults[activeIndex] || flatResults[0];
-        if (item) window.location.href = item.link;
+        goTo(activeIndex >= 0 ? activeIndex : 0);
       }
     });
   }
@@ -198,6 +197,19 @@
     const m = document.getElementById('kb-search-modal');
     return m && m.classList.contains('open');
   }
+
+  // Ouvre le résultat n° idx (nouvel onglet si le backend le demande)
+  function goTo(idx) {
+    const item = flatResults[idx];
+    if (!item) return;
+    if (item.newTab) {
+      window.open(item.link, '_blank');
+      closeSearch();
+    } else {
+      window.location.href = item.link;
+    }
+  }
+  window.kbSearchGo = goTo;
 
   // ── Recherche + rendu ─────────────────────────────────────────────────────
   async function runSearch(q) {
@@ -225,7 +237,7 @@
           const idx = flatResults.length;
           flatResults.push(item);
           html += `
-            <div class="kb-search-item" data-idx="${idx}" onclick="window.location.href='${esc(item.link)}'">
+            <div class="kb-search-item" data-idx="${idx}" onclick="kbSearchGo(${idx})">
               <i class="fas ${cat.icon}"></i>
               <div class="kb-search-item-body">
                 <div class="kb-search-item-label">${esc(item.label)}</div>
