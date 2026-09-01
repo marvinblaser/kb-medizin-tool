@@ -261,6 +261,122 @@ function initDatabase() {
         FOREIGN KEY (equipment_id) REFERENCES equipment_catalog(id)
       )`);
 
+      // ── Rendez-vous : techniciens assignés ───────────────────────────────────
+      db.run(`CREATE TABLE IF NOT EXISTS appointment_technicians (
+        appointment_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        PRIMARY KEY (appointment_id, user_id),
+        FOREIGN KEY (appointment_id) REFERENCES appointments_history(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      )`);
+
+      // ── Notifications ─────────────────────────────────────────────────────────
+      db.run(`CREATE TABLE IF NOT EXISTS notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        type TEXT DEFAULT 'info',
+        message TEXT NOT NULL,
+        link TEXT,
+        is_read INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`);
+
+      // ── Tickets ───────────────────────────────────────────────────────────────
+      db.run(`CREATE TABLE IF NOT EXISTS tickets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        description TEXT,
+        status TEXT NOT NULL DEFAULT 'Ouvert',
+        client_id INTEGER,
+        equipment_id INTEGER,
+        creator_id INTEGER NOT NULL,
+        assigned_to INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        is_urgent INTEGER DEFAULT 0,
+        priority TEXT NOT NULL DEFAULT 'Normale',
+        category TEXT,
+        last_escalated_at TEXT,
+        owner_id INTEGER REFERENCES users(id),
+        blocked_reason TEXT
+      )`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS ticket_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        comment TEXT NOT NULL,
+        is_system INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        file_path TEXT,
+        FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE
+      )`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS ticket_assignees (
+        ticket_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      )`);
+
+      // ── RMAs ──────────────────────────────────────────────────────────────────
+      db.run(`CREATE TABLE IF NOT EXISTS rmas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_id INTEGER,
+        equipment_id INTEGER,
+        supplier_name TEXT DEFAULT 'Xion',
+        rma_number TEXT,
+        title TEXT,
+        status TEXT DEFAULT 'Déclaration du problème',
+        description TEXT,
+        tracking_to_supplier TEXT,
+        tracking_from_supplier TEXT,
+        created_by INTEGER,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        due_date TEXT,
+        contact_person TEXT,
+        FOREIGN KEY (client_id) REFERENCES clients(id),
+        FOREIGN KEY (equipment_id) REFERENCES client_equipment(id) ON DELETE SET NULL,
+        FOREIGN KEY (created_by) REFERENCES users(id)
+      )`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS rma_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rma_id INTEGER,
+        user_id INTEGER,
+        comment TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        is_system INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT,
+        FOREIGN KEY (rma_id) REFERENCES rmas(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      )`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS rma_tags (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        color TEXT DEFAULT '#3b82f6'
+      )`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS rma_tag_links (
+        rma_id INTEGER,
+        tag_id INTEGER,
+        PRIMARY KEY (rma_id, tag_id),
+        FOREIGN KEY (rma_id) REFERENCES rmas(id) ON DELETE CASCADE,
+        FOREIGN KEY (tag_id) REFERENCES rma_tags(id) ON DELETE CASCADE
+      )`);
+
+      db.run(`CREATE TABLE IF NOT EXISTS rma_attachments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        rma_id INTEGER,
+        file_name TEXT,
+        file_path TEXT,
+        file_type TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (rma_id) REFERENCES rmas(id) ON DELETE CASCADE
+      )`);
+
       // ── Fin du schema — on lance les migrations ensuite ───────────────────────
       // Ce SELECT 1 est la sentinelle : son callback ne se déclenche qu'une fois
       // que TOUTES les requêtes précédentes dans serialize() sont terminées.
