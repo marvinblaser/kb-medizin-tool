@@ -152,6 +152,9 @@ npm run dev        # Lancer en mode développement (auto-reload)
 - **Type** : SQLite3
 - **Fichier** : `server/database.db` (par défaut)
 - **Migrations** : Automatiques au démarrage (voir `server/migrations/`)
+- **Sauvegardes** : automatiques, une par jour via le cron du serveur, dans `backups/`
+  (7 jours d'historique conservés — réglable dans `server/utils/backup.js`).
+  Sauvegarde manuelle à la demande : `node scripts/tools/backup.js`
 
 ### Migrations
 

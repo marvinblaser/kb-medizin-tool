@@ -240,6 +240,21 @@ const checkTicketEscalation = () => {
     });
 };
 
+// ─── Sauvegarde quotidienne de la base ───────────────────────────────────────
+const { performBackup } = require('./utils/backup');
+
+const checkDailyBackup = () => {
+    const todayStr = parisDateStr();
+    getSetting('cron_last_db_backup', (lastRun) => {
+        if (lastRun === todayStr) return;
+        console.log('⏳ [CRON] Sauvegarde quotidienne de la base...');
+        performBackup(db, (err) => {
+            if (err) return; // on retentera au prochain passage horaire
+            setSetting('cron_last_db_backup', todayStr);
+        });
+    });
+};
+
 // ─── Sync Bexio ──────────────────────────────────────────────────────────────
 const syncBexioIfNeeded = async () => {
     if (!process.env.BEXIO_API_TOKEN) return; // Token non configuré → skip
@@ -262,6 +277,7 @@ const syncBexioIfNeeded = async () => {
 // ─── Init ────────────────────────────────────────────────────────────────────
 const initCronJobs = () => {
     checkExpirations();
+    checkDailyBackup(); // ← sauvegarde quotidienne (au démarrage si pas encore faite)
     syncBexioIfNeeded(); // ← sync au démarrage
     checkLoanReminders(); // ← sync au démarrage
     checkTicketEscalation(); // ← sync au démarrage
@@ -269,6 +285,7 @@ const initCronJobs = () => {
     // Vérifie toutes les heures
     setInterval(() => {
         checkExpirations();
+        checkDailyBackup();
         syncBexioIfNeeded();
         checkLoanReminders(); // ← sync une fois par jour via l'intervalle horaire
         checkTicketEscalation();
