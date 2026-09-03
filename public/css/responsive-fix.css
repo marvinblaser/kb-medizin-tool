@@ -967,3 +967,272 @@ table {
     overflow: hidden !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   AUDIT RESPONSIVE (septembre 2026) — objectif : 100 % utilisable au téléphone
+   Corrections ciblées page par page, vérifiées à 375px et 768px.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Prêts : la barre de filtres était en nowrap, le 3e filtre sortait de l'écran ──
+   NB : les <style> inline des pages sont chargés APRÈS ce fichier → on qualifie
+   les sélecteurs par le conteneur parent pour gagner en spécificité. */
+@media (max-width: 768px) {
+  .loans-container .loans-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+    padding: 8px 12px;
+  }
+  .loans-container .loans-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .loans-container .loans-filter-select {
+    flex: 1 1 calc(50% - 5px);
+    min-width: 0;
+  }
+}
+
+/* ── Fiche client : la rangée de boutons (Planifier, Signaler…) sortait par la gauche ──
+   Les libellés passent en <span> (masqués sur mobile par la règle existante) et la
+   rangée peut passer à la ligne au lieu de déborder. */
+@media (max-width: 768px) {
+  #client-details-modal .sheet-actions-row {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    width: 100%;
+    gap: 6px;
+  }
+  #client-details-modal .sheet-actions-row .btn {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  #client-details-modal .sheet-actions-row .modal-close {
+    margin-left: auto;
+  }
+}
+
+/* ── Carte équipement « secondaire » : fond clair codé en dur (#f8fafc), illisible en
+   thème sombre → couleur du thème (classe posée par clients.js) ── */
+.eq-card-pro.eq-secondary {
+  background: var(--bg-secondary);
+  opacity: 0.8;
+}
+
+/* ── Checklists : la barre (recherche + onglets + tri) restait sur une ligne, onglets
+   coupés. flex-basis:100% ne se résout pas dans ce conteneur → on empile en colonne. */
+@media (max-width: 768px) {
+  .checklist-container-fluid .toolbar-card {
+    flex-direction: column;
+    flex-wrap: nowrap !important;   /* column + wrap + hauteur fixe = colonnes côte à côte */
+    align-items: stretch;
+    height: auto !important;
+  }
+  .checklist-container-fluid .toolbar-search {
+    flex: none;
+    width: 100%;
+  }
+  .checklist-container-fluid .toolbar-tabs {
+    flex-wrap: wrap;
+    width: 100%;
+    overflow: visible;
+    height: auto;
+  }
+  .checklist-container-fluid .toolbar-tabs .nav-tab {
+    height: 34px;
+  }
+}
+
+/* ── Tickets : (1) onglets de filtre coupés au bord → passage à la ligne ;
+   (2) le <select> « Ajouter un rapport » gardait sa largeur de contenu
+   (min-width:auto des flex items) et poussait les boutons hors du panneau,
+   d'où une barre de scroll horizontale parasite dans la discussion. ── */
+@media (max-width: 768px) {
+  body .ticket-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+body .linked-report-add select {
+  min-width: 0;
+}
+
+/* ── RMA (vue Liste) : tableau de 950px forcé en min-width:600px → scroll horizontal
+   obligatoire au téléphone. On masque Fournisseur + Tags (≤768) puis Échéance (≤480),
+   on laisse l'étape passer à la ligne et on resserre les cellules. ── */
+@media (max-width: 768px) {
+  body #list-view table {
+    min-width: 0 !important;
+    width: 100%;
+  }
+  body #list-view th,
+  body #list-view td {
+    padding: 8px 6px !important;
+  }
+  body #list-view th:nth-child(4), body #list-view td:nth-child(4),
+  body #list-view th:nth-child(6), body #list-view td:nth-child(6) {
+    display: none;
+  }
+  body #list-view td:nth-child(3),
+  body #list-view td:nth-child(3) * {
+    white-space: normal;
+  }
+}
+@media (max-width: 480px) {
+  body #list-view th:nth-child(5), body #list-view td:nth-child(5) {
+    display: none;
+  }
+}
+/* (suite RMA Liste) — même sans les colonnes masquées, le tableau restait à 561px :
+   les libellés (lignes de groupe, N°) sont en nowrap. Largeurs fixes + retour à la ligne. */
+@media (max-width: 768px) {
+  body #list-view table {
+    table-layout: fixed;
+  }
+  body #list-view th,
+  body #list-view td,
+  body #list-view td * {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  body #list-view td[colspan] > * {
+    flex-wrap: wrap;
+  }
+  body #list-view th:nth-child(1) { width: 27%; }
+  body #list-view th:nth-child(2) { width: 36%; }
+  body #list-view th:nth-child(3) { width: 23%; }
+  body #list-view th:nth-child(7) { width: 14%; }
+}
+@media (max-width: 480px) {
+  body #list-view th:nth-child(1) { width: 26%; }
+  body #list-view th:nth-child(2) { width: 38%; }
+  body #list-view th:nth-child(3) { width: 22%; }
+  body #list-view th:nth-child(7) { width: 14%; }
+}
+@media (max-width: 768px) {
+  /* En-tête « Actions » trop long pour sa colonne : les boutons ‹ › suffisent */
+  body #list-view th:nth-child(7) { font-size: 0 !important; }
+}
+
+/* ── Modale rapport : l'en-tête (titre + « Appliquer un modèle » + « Enregistrer comme
+   modèle » + croix) débordait jusqu'à 500px. Sur mobile les deux boutons passent en
+   icône seule (ils ont un title), la croix reste en haut à droite. ── */
+@media (max-width: 768px) {
+  #report-modal .modal-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  #report-modal .modal-header > div:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  #report-modal .modal-header > div:last-child {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  #report-modal .modal-header .btn {
+    font-size: 0;
+    padding: 8px 10px;
+    line-height: 1;
+  }
+  #report-modal .modal-header .btn i {
+    font-size: 14px;
+  }
+}
+
+/* ── Nouveau ticket : les <select> natifs (Machine, Responsable) restaient en largeur
+   auto → petites cibles tactiles, incohérentes avec les autres champs ── */
+@media (max-width: 768px) {
+  #new-ticket-modal select {
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
+/* ── Dashboard, popups statistiques (Maintenances expirées, RDV…) : le tableau + le
+   padding du corps dépassaient de 13px → barre de scroll horizontale parasite ── */
+@media (max-width: 768px) {
+  body #details-modal-body {
+    overflow-x: hidden;
+  }
+  body #details-modal-body table {
+    table-layout: fixed;
+    width: 100%;
+  }
+  body #details-modal-body th,
+  body #details-modal-body td {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ── Rapports (liste) : tableau de 812px sur 323 → scroll horizontal. Sur téléphone
+   les onglets (Brouillons / En attente / Validés / Archives) rendent la colonne
+   Statut redondante ; Type (très long) et Installation sont masqués. ── */
+@media (max-width: 768px) {
+  body #reports-table {
+    table-layout: fixed;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  body #reports-table th,
+  body #reports-table td {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    padding: 8px 6px !important;
+  }
+  body #reports-table th:nth-child(2), body #reports-table td:nth-child(2),
+  body #reports-table th:nth-child(4), body #reports-table td:nth-child(4),
+  body #reports-table th:nth-child(6), body #reports-table td:nth-child(6) {
+    display: none;
+  }
+  body #reports-table th:nth-child(1) { width: 24% !important; }
+  body #reports-table th:nth-child(3) { width: 33% !important; }
+  body #reports-table th:nth-child(5) { width: 25% !important; }
+  body #reports-table td:nth-child(5) { white-space: nowrap !important; }
+  body #reports-table th:nth-child(7) { width: 18% !important; font-size: 0 !important; }
+}
+
+/* ── Admin : tableaux de 890px sur 301. Mise en page fixe + colonnes secondaires
+   masquées (utilisateurs : Tél/Statut/Dernière connexion ; catalogue : Type/Secteur ;
+   logs : Type). Les onglets Tarifs contrats gardent leur scroll (usage bureau). ── */
+@media (max-width: 768px) {
+  body .view-section .erp-table-wrapper table {
+    table-layout: fixed;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  body .view-section .erp-table-wrapper th,
+  body .view-section .erp-table-wrapper td {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    padding: 8px 6px !important;
+  }
+  /* Utilisateurs */
+  body #tab-users .erp-table-wrapper th:nth-child(4), body #tab-users .erp-table-wrapper td:nth-child(4),
+  body #tab-users .erp-table-wrapper th:nth-child(5), body #tab-users .erp-table-wrapper td:nth-child(5),
+  body #tab-users .erp-table-wrapper th:nth-child(6), body #tab-users .erp-table-wrapper td:nth-child(6) {
+    display: none;
+  }
+  body #tab-users .erp-table-wrapper th:nth-child(1) { width: 30%; }
+  body #tab-users .erp-table-wrapper th:nth-child(2) { width: 34%; }
+  body #tab-users .erp-table-wrapper th:nth-child(3) { width: 16%; }
+  body #tab-users .erp-table-wrapper th:nth-child(7) { width: 20%; font-size: 0 !important; }
+  /* Catalogue équipements */
+  body #tab-equipment .erp-table-wrapper th:nth-child(3), body #tab-equipment .erp-table-wrapper td:nth-child(3),
+  body #tab-equipment .erp-table-wrapper th:nth-child(4), body #tab-equipment .erp-table-wrapper td:nth-child(4) {
+    display: none;
+  }
+  body #tab-equipment .erp-table-wrapper th:nth-child(5) { width: 22%; font-size: 0 !important; }
+  /* Logs */
+  body #tab-logs .erp-table-wrapper th:nth-child(4), body #tab-logs .erp-table-wrapper td:nth-child(4) {
+    display: none;
+  }
+  /* Tarifs contrats : trop de colonnes, on laisse le scroll interne */
+  body #tab-contract-prices .erp-table-wrapper table {
+    table-layout: auto;
+    min-width: 700px !important;
+  }
+}

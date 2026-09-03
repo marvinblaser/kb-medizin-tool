@@ -260,7 +260,7 @@ function renderDirectory(list) {
                     <i class="fas fa-ellipsis-v"></i>
                 </button>
                 <div class="row-menu-dropdown">
-                    <button onclick="closeAllRowMenus(); openClientModal(${c.id})"><i class="fas fa-pen"></i> Modifier</button>
+                    <button onclick="closeAllRowMenus(); openClientModal(${c.id})"><i class="fas fa-pen"></i> <span>Modifier</span></button>
                     <button onclick="closeAllRowMenus(); toggleClientHidden(${c.id}, ${c.is_hidden || 0})"><i class="fas ${isHidden ? 'fa-eye' : 'fa-eye-slash'}"></i> ${isHidden ? 'Réafficher' : 'Masquer'}</button>
                 </div>
             </td>
@@ -727,13 +727,13 @@ async function openClientDetails(id) {
         if (actionsRow) {
             actionsRow.innerHTML = `
                 <button class="btn btn-primary btn-sm" onclick="openScheduleModal(${c.id}, '${escapeJsArg(c.cabinet_name)}')" title="Fixer un nouveau RDV">
-                    <i class="fas fa-calendar-plus"></i> Planifier
+                    <i class="fas fa-calendar-plus"></i> <span>Planifier</span>
                 </button>
                 <button class="btn btn-secondary btn-sm" onclick="location.href='/tickets.html?client_id=${c.id}&new=1'" title="Créer un ticket pour ce client">
-                    <i class="fas fa-ticket-alt"></i> Signaler un problème
+                    <i class="fas fa-ticket-alt"></i> <span>Signaler un problème</span>
                 </button>
                 <button class="btn btn-secondary btn-sm" onclick="openClientModal(${c.id})">
-                    <i class="fas fa-pen"></i> Modifier
+                    <i class="fas fa-pen"></i> <span>Modifier</span>
                 </button>
                 <button class="btn btn-danger btn-sm" onclick="openDeleteModal(${c.id})">
                     <i class="fas fa-trash"></i>
@@ -829,7 +829,7 @@ async function loadClientEquipment(id) {
                      
                 const jsonEq = JSON.stringify(eq).replace(/"/g, '&quot;');
                 fullHtml += `
-                <div class="eq-card-pro" data-eq-id="${eq.id}" style="border-left-color:${color}; ${eq.is_secondary === 1 ? 'background:#f8fafc; opacity:0.8;' : ''}">
+                <div class="eq-card-pro${eq.is_secondary === 1 ? ' eq-secondary' : ''}" data-eq-id="${eq.id}" style="border-left-color:${color};">
                     <div class="eq-info">
                         <h4 class="eq-title">${escapeHtml(eq.final_name)}</h4>
                         <p class="eq-sub">${escapeHtml(eq.final_brand)} • S/N: ${escapeHtml(eq.serial_number||'-')}</p>
