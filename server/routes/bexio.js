@@ -179,6 +179,15 @@ async function fetchAllBexioArticles() {
 
     if (!res.ok) {
       const err = await res.text();
+      if (res.status === 401) {
+        // Message clair : un 401 ici vient de Bexio lui-même (jeton invalide,
+        // révoqué ou expiré), pas d’un problème de session côté utilisateur.
+        throw new Error(
+          "Jeton Bexio invalide ou expiré. Régénérez un jeton d’API dans " +
+          "Bexio (Paramètres → Extensions → API Bexio) et mettez à jour " +
+          "BEXIO_API_TOKEN dans le fichier .env du serveur, puis redémarrez."
+        );
+      }
       throw new Error(`Bexio API ${res.status}: ${err}`);
     }
 
