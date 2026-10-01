@@ -743,8 +743,9 @@ function initMap() {
     map = L.map('map', {
       closePopupOnClick: false,
     }).setView([46.8, 8.2], 8);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '© OpenStreetMap contributors'
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles © Esri — Source: Esri, DeLorme, NAVTEQ',
+      maxZoom: 18
     }).addTo(map);
  
     // Init popup custom après création de la carte
