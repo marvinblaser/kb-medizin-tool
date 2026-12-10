@@ -4,6 +4,7 @@ const router = express.Router();
 const { db } = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
 const log = require('../utils/logger');
+const { openRdvForMachine, OPEN_RDV_FOR_CLIENT } = require('../utils/appointments');
 
 // --- STATISTIQUES GLOBALES ---
 router.get('/stats', requireAuth, (req, res) => {
@@ -24,7 +25,7 @@ router.get('/stats', requireAuth, (req, res) => {
     AND (c.is_hidden = 0 OR c.is_hidden IS NULL)
     AND NOT EXISTS (
         SELECT 1 FROM appointments_history ah 
-        WHERE ah.client_id = c.id AND ah.appointment_date >= date('now')
+        WHERE ah.client_id = c.id AND ${openRdvForMachine('ce.next_maintenance_date')}
     )
   `;
   
@@ -40,7 +41,7 @@ router.get('/stats', requireAuth, (req, res) => {
     AND (c.is_hidden = 0 OR c.is_hidden IS NULL)
     AND NOT EXISTS (
         SELECT 1 FROM appointments_history ah 
-        WHERE ah.client_id = c.id AND ah.appointment_date >= date('now')
+        WHERE ah.client_id = c.id AND ${openRdvForMachine('ce.next_maintenance_date')}
     )
   `;
   
@@ -101,7 +102,7 @@ router.get('/details', requireAuth, (req, res) => {
         AND (c.is_hidden = 0 OR c.is_hidden IS NULL)
         AND NOT EXISTS (
             SELECT 1 FROM appointments_history ah 
-            WHERE ah.client_id = c.id AND ah.appointment_date >= date('now')
+            WHERE ah.client_id = c.id AND ${openRdvForMachine('ce.next_maintenance_date')}
         )
     `;
 
@@ -151,7 +152,7 @@ router.get('/clients-to-contact', requireAuth, (req, res) => {
         AND (ce.is_secondary = 0 OR ce.is_secondary IS NULL)
         AND NOT EXISTS (
             SELECT 1 FROM appointments_history ah 
-            WHERE ah.client_id = c.id AND ah.appointment_date >= date('now')
+            WHERE ah.client_id = c.id AND ${openRdvForMachine('ce.next_maintenance_date')}
         )
         GROUP BY c.id
         ORDER BY maintenance_due_date ASC
@@ -172,7 +173,7 @@ router.get('/clients-map', requireAuth, (req, res) => {
                 -- 2. RDV Planifié
                 WHEN EXISTS (
                     SELECT 1 FROM appointments_history ah 
-                    WHERE ah.client_id = c.id AND ah.appointment_date >= date('now')
+                    WHERE ah.client_id = c.id AND ${OPEN_RDV_FOR_CLIENT}
                 ) THEN 'planned'
                 
                 -- 3. Urgence sur machine active

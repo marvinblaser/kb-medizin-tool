@@ -10,6 +10,7 @@ const { db } = require('../config/database');
 const { requireAuth, requireAdmin, requireStaff, requireRoles } = require('../middleware/auth');
 const { isNonEmptyString, toInt, toFloat, toBoolInt, requireFields } = require('../utils/validators');
 const log = require('../utils/logger');
+const { openRdvForMachine, OPEN_RDV_FOR_CLIENT, RDV_ORDER } = require('../utils/appointments');
 
 // ─── Groupes de rôles ─────────────────────────────────────────────────────────
 const CLIENT_EDITORS    = ['admin', 'tech', 'secretary', 'sales_tech', 'sales_director'];
@@ -204,8 +205,8 @@ router.get('/planning', requireStaff, (req, res, next) => {
     c.id as client_id, c.cabinet_name, c.city, c.address, c.canton, c.phone,
     ec.name as catalog_name, ec.brand, ec.model,
     (julianday(ce.next_maintenance_date) - julianday('now')) as days_remaining,
-    (SELECT id FROM appointments_history ah WHERE ah.client_id = c.id AND ah.appointment_date >= date('now') ORDER BY ah.appointment_date ASC LIMIT 1) as future_rdv_id,
-    (SELECT appointment_date FROM appointments_history ah WHERE ah.client_id = c.id AND ah.appointment_date >= date('now') ORDER BY ah.appointment_date ASC LIMIT 1) as future_rdv_date
+    (SELECT id FROM appointments_history ah WHERE ah.client_id = c.id AND ${openRdvForMachine('ce.next_maintenance_date')} ORDER BY ${RDV_ORDER} LIMIT 1) as future_rdv_id,
+    (SELECT appointment_date FROM appointments_history ah WHERE ah.client_id = c.id AND ${openRdvForMachine('ce.next_maintenance_date')} ORDER BY ${RDV_ORDER} LIMIT 1) as future_rdv_date
     FROM client_equipment ce
     JOIN clients c ON ce.client_id = c.id
     JOIN equipment_catalog ec ON ce.equipment_id = ec.id
@@ -297,8 +298,8 @@ router.get('/:id', requireStaff, (req, res, next) => {
   if (!id) return res.status(400).json({ error: 'ID invalide.' });
   const sql = `
     SELECT c.*,
-    (SELECT appointment_date FROM appointments_history ah WHERE ah.client_id = c.id AND ah.appointment_date >= date('now') ORDER BY appointment_date ASC LIMIT 1) as next_rdv_date,
-    (SELECT name FROM users u JOIN appointments_history ah ON u.id = ah.technician_id WHERE ah.client_id = c.id AND ah.appointment_date >= date('now') ORDER BY appointment_date ASC LIMIT 1) as next_rdv_tech
+    (SELECT appointment_date FROM appointments_history ah WHERE ah.client_id = c.id AND ${OPEN_RDV_FOR_CLIENT} ORDER BY ${RDV_ORDER} LIMIT 1) as next_rdv_date,
+    (SELECT name FROM users u JOIN appointments_history ah ON u.id = ah.technician_id WHERE ah.client_id = c.id AND ${OPEN_RDV_FOR_CLIENT} ORDER BY ${RDV_ORDER} LIMIT 1) as next_rdv_tech
     FROM clients c WHERE c.id = ?`;
   db.get(sql, [id], (err, row) => {
     if (err) return next(err);

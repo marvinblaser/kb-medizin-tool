@@ -1,5 +1,6 @@
 // server/cron.js
 const { db } = require('./config/database');
+const { openRdvForMachine } = require('./utils/appointments');
 
 // Date "YYYY-MM-DD" dans le fuseau de référence du site (Europe/Paris).
 // toISOString() donnerait la date UTC : fausse entre minuit et 1-2h du matin.
@@ -47,7 +48,7 @@ const checkExpirations = () => {
     // - Cherche J-30, J-7 et Jour J
     // - Exclut les machines "Secondaires / Hors contrat"
     // - Exclut les clients masqués
-    // - EXCLUT les clients qui ont un RDV futur !
+    // - EXCLUT les machines couvertes par un RDV (à venir ou en attente de rapport)
     const sql = `
         SELECT 
             ce.id as equipment_id, 
@@ -66,11 +67,11 @@ const checkExpirations = () => {
             AND ce.next_maintenance_date IN (?, ?, ?)
             AND NOT EXISTS (
                 SELECT 1 FROM appointments_history ah 
-                WHERE ah.client_id = c.id AND ah.appointment_date >= ?
+                WHERE ah.client_id = c.id AND ${openRdvForMachine('ce.next_maintenance_date')}
             )
     `;
 
-    db.all(sql, [in30, in7, today, today], (err, rows) => {
+    db.all(sql, [in30, in7, today], (err, rows) => {
         if (err) {
             console.error("Erreur Cron Expirations:", err.message);
             return;

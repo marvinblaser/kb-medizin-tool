@@ -1,5 +1,6 @@
 // server/routes/reports.js
 const express = require('express');
+const { MAINTENANCE_TYPES } = require('../utils/appointments');
 const router = express.Router();
 const { db } = require('../config/database');
 const { requireAuth, requireAdmin, requireStaff, requireRoles } = require('../middleware/auth');
@@ -210,12 +211,7 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
         FROM reports r WHERE r.id = ?`, [reportId]);
       if (row) {
         const workType = (row.work_type || '').toLowerCase();
-        const maintenanceTypes = [
-          "service d'entretien", 'service-wartung',
-          'première validation', 'erste validierung',
-          're-validation', 're-validierung',
-        ];
-        if (maintenanceTypes.some((t) => workType.includes(t))) {
+        if (MAINTENANCE_TYPES.some((t) => workType.includes(t))) {
           let rawDate = row.tech_work_date || row.technician_signature_date || row.created_at;
           if (rawDate && rawDate.includes('T')) rawDate = rawDate.split('T')[0];
           await run(

@@ -558,7 +558,7 @@ function renderPlanning(apiData) {
     groups.forEach(({ client, machines }) => {
         // ── EN-TÊTE CLIENT ──────────────────────────────────────────
         const rdvBadge = client.future_rdv_id
-            ? `<span style="background:var(--color-info-bg);color:var(--color-info);font-size:10px;padding:2px 8px;border-radius:2px;font-weight:700;margin-left:8px;"><i class="fas fa-calendar-check"></i> RDV ${fmtDate(client.future_rdv_date)}</span>`
+            ? `<span style="background:var(--color-info-bg);color:var(--color-info);font-size:10px;padding:2px 8px;border-radius:2px;font-weight:700;margin-left:8px;"><i class="fas fa-calendar-check"></i> RDV ${fmtDate(client.future_rdv_date)}${client.future_rdv_date < new Date().toLocaleDateString('fr-CA') ? ' · rapport en attente' : ''}</span>`
             : '';
 
         // Pire statut du client (pour la couleur de l'en-tête)
@@ -753,7 +753,7 @@ async function openClientDetails(id) {
             
             const rdvHtml = `
                 <div id="sidebar-rdv-box" class="info-group" style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px; border-radius:6px; margin-bottom:20px;">
-                    <label style="color:#1e40af; margin-bottom:5px;">PROCHAIN RDV</label>
+                    <label style="color:#1e40af; margin-bottom:5px;">${c.next_rdv_date < new Date().toLocaleDateString('fr-CA') ? 'RDV PASSÉ · RAPPORT EN ATTENTE' : 'PROCHAIN RDV'}</label>
                     <div style="color:#1e3a8a; font-weight:bold; font-size:1rem; display:flex; align-items:center; gap:8px;">
                         <i class="fas fa-calendar-alt"></i> ${dateStr}
                     </div>
