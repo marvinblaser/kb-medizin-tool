@@ -124,6 +124,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('closing-note-modal').classList.contains('active')) {
+            cancelClosing();
+            return;
+        }
         if (e.key === 'Escape' && document.getElementById('tickets-detail-drawer').classList.contains('open')) {
             closeDrawer();
         }
@@ -1217,6 +1221,12 @@ function onStatusChange() {
     document.getElementById('v-reason-field').style.display = newStatus === 'Bloqué' ? 'flex' : 'none';
 
     if (newStatus === 'Clôturé') {
+        // On ferme d'abord le tiroir du ticket : sinon le modal de clôture passe
+        // derrière lui. Les champs du tiroir restent remplis, updateTicketData()
+        // les relit à la validation.
+        closingReturnFocus = lastFocusBeforeDrawer;
+        lastFocusBeforeDrawer = null; // le focus va dans le modal, pas sur la ligne
+        closeDrawer();
         document.getElementById('closing-note-text').value = '';
         document.getElementById('closing-note-modal').classList.add('active');
         setTimeout(() => document.getElementById('closing-note-text').focus(), 50);
@@ -1225,6 +1235,9 @@ function onStatusChange() {
     updateTicketData();
 }
 
+// Élément qui avait ouvert le tiroir, mis de côté pendant le modal de clôture.
+let closingReturnFocus = null;
+
 function cancelClosing() {
     closeModal('closing-note-modal');
     const id = document.getElementById('current-ticket-id').value;
@@ -1232,6 +1245,12 @@ function cancelClosing() {
     const prevStatus = cached ? cached.status : 'Ouvert';
     document.getElementById('v-status').value = prevStatus;
     document.getElementById('v-reason-field').style.display = prevStatus === 'Bloqué' ? 'flex' : 'none';
+    // Annulation : on rouvre le ticket tel qu'il était avant.
+    if (id) {
+        selectTicket(id);
+        lastFocusBeforeDrawer = closingReturnFocus;
+    }
+    closingReturnFocus = null;
 }
 
 async function confirmClosing() {
@@ -1241,7 +1260,12 @@ async function confirmClosing() {
         return;
     }
     closeModal('closing-note-modal');
+    const returnFocus = closingReturnFocus;
+    closingReturnFocus = null;
     await updateTicketData({ closing_note: note });
+    if (returnFocus && document.contains(returnFocus)) {
+        try { returnFocus.focus(); } catch {}
+    }
 }
 
 async function claimTicket() {
