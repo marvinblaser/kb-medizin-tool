@@ -412,6 +412,24 @@ router.post('/tags', requireStaff, (req, res, next) => {
     });
 });
 
+// Modification globale (nom + couleur) : répercutée sur tous les RMA liés
+router.put('/tags/:tagId', requireStaff, (req, res, next) => {
+  const id = toInt(req.params.tagId);
+  if (!id) return res.status(400).json({ error: 'ID invalide.' });
+  const { name, color } = req.body;
+  if (!isNonEmptyString(name)) return res.status(400).json({ error: 'Nom requis.' });
+  if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) {
+    return res.status(400).json({ error: 'Couleur invalide.' });
+  }
+  const cleanName = name.trim().slice(0, 60);
+  db.run('UPDATE rma_tags SET name = ?, color = ? WHERE id = ?',
+    [cleanName, color, id], function (err) {
+      if (err) return next(err);
+      if (this.changes === 0) return res.status(404).json({ error: 'Tag introuvable.' });
+      res.json({ success: true, id, name: cleanName, color });
+    });
+});
+
 // Suppression globale : tout le staff autorisé
 router.delete('/tags/:tagId/global', requireStaff, (req, res, next) => {
   const id = toInt(req.params.tagId);

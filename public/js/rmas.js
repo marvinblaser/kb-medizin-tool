@@ -1784,12 +1784,56 @@ window.loadTagManagerList = async function() {
     const res  = await fetch('/api/rmas/tags/all');
     const tags = await res.json();
     if (!tags.length) { container.innerHTML = `<p style="text-align:center;color:var(--text-tertiary);font-size:var(--text-sm);padding:20px;">Aucune étiquette.</p>`; return; }
-    container.innerHTML = tags.map(t => `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border-primary);">
-        <span style="background:${t.color}18;color:${t.color};font-size:var(--text-xs);padding:3px 10px;border-radius:2px;font-weight:700;border:1px solid ${t.color}35;">${escapeHtml(t.name)}</span>
-        <button onclick="deleteGlobalTag(${t.id})" style="background:none;border:none;color:var(--text-tertiary);cursor:pointer;padding:4px 8px;" onmouseover="this.style.color='var(--color-danger)'" onmouseout="this.style.color='var(--text-tertiary)'"><i class="fas fa-trash-alt" style="font-size:0.8rem"></i></button>
-      </div>`).join('');
+    container.innerHTML = tags.map(t => {
+      const color = /^#[0-9a-fA-F]{6}$/.test(t.color || '') ? t.color : '#3b82f6';
+      return `
+      <div class="tag-manager-row" data-tag-id="${t.id}" style="padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border-primary);">
+        <div class="tag-view" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="tag-view-name" style="background:${color}18;color:${color};font-size:var(--text-xs);padding:3px 10px;border-radius:2px;font-weight:700;border:1px solid ${color}35;min-width:0;overflow-wrap:anywhere;">${escapeHtml(t.name)}</span>
+          <div style="display:flex;flex-shrink:0;">
+            <button onclick="startEditGlobalTag(${t.id})" title="Modifier" aria-label="Modifier l'étiquette" style="background:none;border:none;color:var(--text-tertiary);cursor:pointer;padding:4px 8px;" onmouseover="this.style.color='var(--color-primary)'" onmouseout="this.style.color='var(--text-tertiary)'"><i class="fas fa-pen" style="font-size:0.8rem"></i></button>
+            <button onclick="deleteGlobalTag(${t.id})" title="Supprimer" aria-label="Supprimer l'étiquette" style="background:none;border:none;color:var(--text-tertiary);cursor:pointer;padding:4px 8px;" onmouseover="this.style.color='var(--color-danger)'" onmouseout="this.style.color='var(--text-tertiary)'"><i class="fas fa-trash-alt" style="font-size:0.8rem"></i></button>
+          </div>
+        </div>
+        <form class="tag-edit" onsubmit="saveGlobalTag(event, ${t.id})" style="display:none;gap:8px;align-items:center;">
+          <input type="text" class="form-control tag-edit-name" maxlength="60" required style="flex:1;min-width:0;" onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();loadTagManagerList();}">
+          <input type="color" class="tag-edit-color" value="${color}" style="width:38px;height:36px;flex-shrink:0;border:1px solid var(--border-primary);border-radius:3px;cursor:pointer;padding:2px;background:none;">
+          <button type="submit" class="btn btn-primary" title="Enregistrer" aria-label="Enregistrer" style="padding:7px 12px;flex-shrink:0;"><i class="fas fa-check"></i></button>
+          <button type="button" class="btn btn-secondary" title="Annuler" aria-label="Annuler" onclick="loadTagManagerList()" style="padding:7px 12px;flex-shrink:0;"><i class="fas fa-times"></i></button>
+        </form>
+      </div>`;
+    }).join('');
   } catch (e) { container.innerHTML = `<p style="color:var(--color-danger);">Erreur.</p>`; }
+};
+
+window.startEditGlobalTag = function(tagId) {
+  const row = document.querySelector(`#tag-manager-list .tag-manager-row[data-tag-id="${tagId}"]`);
+  if (!row) return;
+  row.querySelector('.tag-view').style.display = 'none';
+  row.querySelector('.tag-edit').style.display = 'flex';
+  const input = row.querySelector('.tag-edit-name');
+  input.value = row.querySelector('.tag-view-name').textContent;
+  input.focus(); input.select();
+};
+
+window.saveGlobalTag = async function(e, tagId) {
+  e.preventDefault();
+  const form  = e.target;
+  const name  = form.querySelector('.tag-edit-name').value.trim();
+  const color = form.querySelector('.tag-edit-color').value;
+  if (!name) return;
+  const res = await fetch(`/api/rmas/tags/${tagId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, color }) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    if (window.toast) toast.error('Modification impossible', err.error || 'Erreur serveur'); return;
+  }
+  if (window.toast) toast.success('Étiquette modifiée', name);
+  tooltipCache = {};
+  await loadTagManagerList();
+  loadRmas();
+  // Si une fiche RMA est ouverte derrière, on la rafraîchit
+  const rmaModal = document.getElementById('rma-modal');
+  if (currentRmaId && rmaModal && rmaModal.classList.contains('active')) openRmaDetails(currentRmaId);
 };
 
 window.createNewGlobalTag = async function(e) {
