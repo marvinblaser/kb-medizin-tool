@@ -40,11 +40,13 @@ const upload = multer({
 // ──────────────────────────────────────────────────────────────────────────────
 router.get('/', requireStaff, (req, res, next) => {
   const sql = `
-    SELECT r.*, c.cabinet_name, ec.name as equipment_name, ec.brand, ce.serial_number
+    SELECT r.*, c.cabinet_name, ec.name as equipment_name, ec.brand, ce.serial_number,
+           cu.name as created_by_name
     FROM rmas r
     LEFT JOIN clients c ON r.client_id = c.id
     LEFT JOIN client_equipment ce ON r.equipment_id = ce.id
     LEFT JOIN equipment_catalog ec ON ce.equipment_id = ec.id
+    LEFT JOIN users cu ON r.created_by = cu.id
     ORDER BY r.created_at DESC`;
   db.all(sql, [], (err, rmas) => {
     if (err) return next(err);
@@ -323,11 +325,13 @@ router.get('/:id', requireStaff, (req, res, next) => {
   const id = toInt(req.params.id);
   if (!id) return res.status(400).json({ error: 'ID invalide.' });
   const sql = `
-    SELECT r.*, c.cabinet_name, ec.name as equipment_name, ec.brand, ce.serial_number
+    SELECT r.*, c.cabinet_name, ec.name as equipment_name, ec.brand, ce.serial_number,
+           cu.name as created_by_name
     FROM rmas r
     LEFT JOIN clients c ON r.client_id = c.id
     LEFT JOIN client_equipment ce ON r.equipment_id = ce.id
     LEFT JOIN equipment_catalog ec ON ce.equipment_id = ec.id
+    LEFT JOIN users cu ON r.created_by = cu.id
     WHERE r.id = ?`;
   db.get(sql, [id], (err, rma) => {
     if (err) return next(err);

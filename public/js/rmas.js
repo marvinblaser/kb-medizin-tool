@@ -1060,9 +1060,9 @@ async function openRmaDetails(id) {
                   <div><i class="fas fa-arrow-left" style="width:16px;color:var(--text-tertiary);"></i> ${escapeHtml(rma.tracking_from_supplier || '—')}</div>
                 </div>
               </div>
-              <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-primary);font-size:11px;color:var(--text-tertiary);">
-                <i class="fas fa-clock" style="margin-right:4px;"></i>
-                Créé le ${kbFormatDateTime(rma.created_at)}
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-primary);font-size:11px;color:var(--text-tertiary);line-height:1.8;">
+                <div><i class="fas fa-clock" style="width:16px;text-align:center;margin-right:4px;"></i>Créé le ${kbFormatDateTime(rma.created_at)}</div>
+                <div><i class="fas fa-user" style="width:16px;text-align:center;margin-right:4px;"></i>par ${rma.created_by_name ? escapeHtml(rma.created_by_name) : '—'}</div>
               </div>
             </div>
           </div>
