@@ -41,6 +41,52 @@ let currentView   = 'kanban'; // 'kanban' | 'list' | 'dashboard'
 let listSort      = { col: 'created_at', order: 'desc' };
 let rmaFilters    = { search: '', supplier: '', tag: '' };
 
+// ── Fournisseurs : gérés dans Admin > Fournisseurs (table suppliers) ─────────
+// Les RMA stockent le NOM du fournisseur. Liste de secours si l'API échoue.
+const FALLBACK_SUPPLIERS = [
+  { name: 'Xion', color: '#ef4444', is_active: 1 },
+  { name: 'Heinemann', color: '#3b82f6', is_active: 1 },
+  { name: 'Autre', color: '#94a3b8', is_active: 1 },
+];
+let rmaSuppliers = null;
+
+async function loadRmaSuppliers() {
+  try {
+    const res = await fetch('/api/suppliers');
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    rmaSuppliers = Array.isArray(data) && data.length ? data : FALLBACK_SUPPLIERS;
+  } catch { rmaSuppliers = FALLBACK_SUPPLIERS; }
+  populateSupplierFilter();
+  return rmaSuppliers;
+}
+async function ensureRmaSuppliers() { return rmaSuppliers || loadRmaSuppliers(); }
+
+// <option> des fournisseurs actifs ; le fournisseur actuel du RMA reste proposé
+// même s'il a été désactivé, pour ne pas le perdre en enregistrant.
+const escSupplierAttr = (t) => escapeHtml(t).replace(/"/g, '&quot;');
+function supplierOptionsHtml(selected) {
+  const list = (rmaSuppliers || FALLBACK_SUPPLIERS).filter(s => s.is_active || s.name === selected);
+  if (selected && !list.some(s => s.name === selected)) list.push({ name: selected });
+  return list.map(s => `<option value="${escSupplierAttr(s.name)}" ${s.name === selected ? 'selected' : ''}>${escapeHtml(s.name === 'Autre' ? 'Autre...' : s.name)}</option>`).join('');
+}
+
+// Filtre : tous les fournisseurs (même inactifs) + ceux trouvés dans les RMA chargés
+function populateSupplierFilter() {
+  const sel = document.getElementById('rma-filter-supplier');
+  if (!sel) return;
+  const names = new Set((rmaSuppliers || FALLBACK_SUPPLIERS).map(s => s.name));
+  (allRmas || []).forEach(r => { if (r.supplier_name) names.add(r.supplier_name); });
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Tous les fournisseurs</option>' +
+    [...names].map(n => `<option value="${escSupplierAttr(n)}" ${n === current ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+}
+
+function supplierColor(name) {
+  const s = (rmaSuppliers || FALLBACK_SUPPLIERS).find(x => x.name === name);
+  return (s && s.color) || '#94a3b8';
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 //  INIT
 // ══════════════════════════════════════════════════════════════════════════════
@@ -70,6 +116,7 @@ function initBoard() {
 document.addEventListener('DOMContentLoaded', () => {
   fetch('/api/auth/me').then(r => r.json()).then(d => { currentUser = d.user || null; }).catch(() => {});
   initTooltip();
+  loadRmaSuppliers();
   fetch('/api/rmas/columns')
     .then(r => r.json())
     .then(cols => {
@@ -109,6 +156,7 @@ async function loadRmas() {
     const res = await fetch('/api/rmas');
     if (!res.ok) throw new Error('Erreur serveur');
     allRmas = await res.json();
+    if (rmaSuppliers) populateSupplierFilter();
 
     // ── Auto-archivage (30 jours dans "Livraison + Facturation") ────────────
     const SEUIL_JOURS = 30;
@@ -630,6 +678,7 @@ async function evDrop(ev) {
 
 async function openNewRmaModal() {
   currentRmaId  = null;
+  await ensureRmaSuppliers();
   const modal   = document.getElementById('rma-modal');
   const body    = document.getElementById('rma-modal-body');
   const footer  = modal.querySelector('.modal-footer');
@@ -677,9 +726,7 @@ async function openNewRmaModal() {
               <label style="display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-tertiary);margin-bottom:5px;">Fournisseur (SAV)</label>
               <select id="form-supplier"
                 style="width:100%;height:38px;padding:0 10px;border:1px solid var(--border-primary);border-radius:3px;font-size:var(--text-sm);background:var(--bg-primary);color:var(--text-primary);font-family:inherit;outline:none;">
-                <option value="Xion">Xion</option>
-                <option value="Heinemann">Heinemann</option>
-                <option value="Autre">Autre...</option>
+                ${supplierOptionsHtml()}
               </select>
             </div>
             <div>
@@ -1206,9 +1253,7 @@ async function editRmaDetails(id) {
           <div><label style="${lS}">Personne de contact</label><input type="text" id="edit-contact-person" placeholder="Nom du contact chez le client" value="${escapeHtml(rma.contact_person || '')}" style="${iS}"></div>
           <div><label style="${lS}">Fournisseur</label>
             <select id="edit-supplier" style="${iS}">
-              <option value="Xion" ${rma.supplier_name === 'Xion' ? 'selected' : ''}>Xion</option>
-              <option value="Heinemann" ${rma.supplier_name === 'Heinemann' ? 'selected' : ''}>Heinemann</option>
-              <option value="Autre" ${rma.supplier_name === 'Autre' ? 'selected' : ''}>Autre...</option>
+              ${supplierOptionsHtml(rma.supplier_name || 'Xion')}
             </select>
           </div>
           <div><label style="${lS}">Client <span style="color:var(--color-danger)">*</span></label>
@@ -2111,7 +2156,6 @@ async function loadDashboardStats() {
     charts = {};
 
     const COLORS = ['rgba(44,90,160,0.8)','rgba(139,92,246,0.8)','rgba(59,130,246,0.8)','rgba(245,158,11,0.8)','rgba(249,115,22,0.8)','rgba(16,185,129,0.8)','rgba(239,68,68,0.8)','rgba(6,182,212,0.8)'];
-    const supplierColors = { 'Xion': '#ef4444', 'Heinemann': '#3b82f6', 'Autre': '#94a3b8' };
 
     const tagCounts = {};
     allData.forEach(r => { if (r.tags) r.tags.forEach(t => { tagCounts[t.name] = (tagCounts[t.name] || 0) + 1; }); });
@@ -2120,7 +2164,7 @@ async function loadDashboardStats() {
     const tryChart = (id, config) => { const ctx = document.getElementById(id)?.getContext('2d'); if (ctx) charts[id] = new Chart(ctx, config); };
 
     tryChart('statusChart', { type: 'bar', data: { labels: data.statusDistribution.map(d => d.status), datasets: [{ label: 'RMA', data: data.statusDistribution.map(d => d.count), backgroundColor: 'rgba(44,90,160,0.75)', borderRadius: 2 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } } } } });
-    tryChart('supplierChart', { type: 'doughnut', data: { labels: data.supplierDistribution.map(d => d.supplier_name || 'Inconnu'), datasets: [{ data: data.supplierDistribution.map(d => d.count), backgroundColor: data.supplierDistribution.map(d => supplierColors[d.supplier_name] || '#94a3b8'), borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } } } });
+    tryChart('supplierChart', { type: 'doughnut', data: { labels: data.supplierDistribution.map(d => d.supplier_name || 'Inconnu'), datasets: [{ data: data.supplierDistribution.map(d => d.count), backgroundColor: data.supplierDistribution.map(d => supplierColor(d.supplier_name)), borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } } } });
     tryChart('clientsChart', { type: 'bar', data: { labels: data.topClients.map(d => d.cabinet_name), datasets: [{ label: 'RMA', data: data.topClients.map(d => d.count), backgroundColor: COLORS, borderRadius: 2 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
     tryChart('equipmentChart', { type: 'pie', data: { labels: data.topEquipment.map(d => `${d.brand} — ${d.name}`), datasets: [{ data: data.topEquipment.map(d => d.count), backgroundColor: COLORS, borderWidth: 1, borderColor: 'var(--bg-elevated)' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } } } });
     if (tagEntries.length) tryChart('tagsChart', { type: 'bar', data: { labels: tagEntries.map(([name]) => name), datasets: [{ label: 'Utilisations', data: tagEntries.map(([, count]) => count), backgroundColor: COLORS, borderRadius: 2 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });

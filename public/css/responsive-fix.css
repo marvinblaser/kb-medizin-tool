@@ -1255,6 +1255,11 @@ body .linked-report-add select {
   body #tab-logs .erp-table-wrapper th:nth-child(2) { width: 30% !important; }
   body #tab-logs .erp-table-wrapper th:nth-child(5) { width: auto !important; }
   body #tab-logs .erp-table-wrapper td:nth-child(1) { white-space: normal !important; }
+  /* Fournisseurs : Fournisseur / RMA / Actions */
+  body #tab-suppliers .erp-table-wrapper th:nth-child(2), body #tab-suppliers .erp-table-wrapper td:nth-child(2) {
+    display: none;
+  }
+  body #tab-suppliers .erp-table-wrapper th:nth-child(3) { width: 56px; }
   /* Déplacements : Zone / Montant / Cantons / Actions */
   body #tab-travel-zones .erp-table-wrapper th:nth-child(2) { width: 22%; }
   /* Tarifs contrats : trop de colonnes, on laisse le scroll interne */

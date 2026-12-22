@@ -58,6 +58,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // DÉPLACEMENTS
   safeAddListener('add-travel-zone-btn', 'click', () => openTravelZoneModal());
   safeAddListener('save-travel-zone-btn', 'click', saveTravelZone);
+
+  // FOURNISSEURS
+  safeAddListener('add-supplier-btn', 'click', () => openSupplierModal());
+  safeAddListener('save-supplier-btn', 'click', saveSupplier);
   
   // EQUIPEMENTS
   safeAddListener('add-equipment-btn', 'click', () => openEquipmentModal());
@@ -221,6 +225,7 @@ function setupTabs() {
 
       if (btn.dataset.tab === 'contract-prices') loadContractPrices();
       if (btn.dataset.tab === 'travel-zones') loadTravelZones();
+      if (btn.dataset.tab === 'suppliers') loadSuppliers();
       if (btn.dataset.tab === 'materials') { loadMaterials(); loadBexioStatus(); }
       if (btn.dataset.tab === 'logs') loadLogs(); // ← AJOUTE CETTE LIGNE
     });
@@ -1132,6 +1137,98 @@ async function deleteTravelZone(id) {
   const res = await fetch(`/api/travel-zones/${id}`, { method: 'DELETE' });
   if (res.ok) { loadTravelZones(); showNotification('Zone supprimée', 'success'); }
   else showNotification('Erreur', 'error');
+}
+
+// ========== FOURNISSEURS (utilisés par les RMA) ==========
+let suppliers = [];
+
+async function loadSuppliers() {
+  const tbody = document.getElementById('suppliers-tbody');
+  try {
+    const res = await fetch('/api/suppliers');
+    if (!res.ok) throw new Error();
+    suppliers = await res.json();
+  } catch {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center" style="padding:32px;color:var(--color-danger)">Erreur de chargement</td></tr>';
+    return;
+  }
+  tbody.innerHTML = suppliers.length ? suppliers.map(s => {
+    const contact = [s.email ? `<i class="fas fa-envelope" style="width:14px;color:var(--text-tertiary)"></i> ${escapeHtml(s.email)}` : '',
+                     s.phone ? `<i class="fas fa-phone" style="width:14px;color:var(--text-tertiary)"></i> ${escapeHtml(s.phone)}` : '']
+                    .filter(Boolean).join('<br>');
+    return `
+    <tr style="${s.is_active ? '' : 'opacity:.6'}">
+      <td><span class="sup-dot" style="background:${escapeHtml(s.color || '#94a3b8')}"></span><strong>${escapeHtml(s.name)}</strong>${s.is_active ? '' : '<span class="sup-inactive">Inactif</span>'}</td>
+      <td class="sup-contact">${contact || '<span style="color:var(--text-tertiary)">—</span>'}</td>
+      <td class="col-num">${s.rma_count || 0}</td>
+      <td class="col-actions">
+        <div class="table-actions">
+          <button class="btn-icon-sm btn-icon-primary" onclick="openSupplierModal(${s.id})" title="Modifier"><i class="fas fa-pen"></i></button>
+          <button class="btn-icon-sm btn-icon-danger" onclick="deleteSupplier(${s.id})" title="Supprimer"><i class="fas fa-trash"></i></button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('')
+  : '<tr><td colspan="4" class="text-center" style="padding:32px;color:var(--text-tertiary)">Aucun fournisseur</td></tr>';
+}
+
+function openSupplierModal(id = null) {
+  const s = id ? suppliers.find(x => x.id === id) : null;
+  document.getElementById('supplier-modal-title').innerText = s ? 'Modifier le fournisseur' : 'Nouveau fournisseur';
+  document.getElementById('supplier-id').value = s ? s.id : '';
+  document.getElementById('supplier-name').value = s ? s.name : '';
+  document.getElementById('supplier-color').value = s ? (s.color || '#94a3b8') : '#94a3b8';
+  document.getElementById('supplier-order').value = s ? s.sort_order : (Math.max(0, ...suppliers.filter(x => x.sort_order < 99).map(x => x.sort_order || 0)) + 1);
+  document.getElementById('supplier-email').value = s ? (s.email || '') : '';
+  document.getElementById('supplier-phone').value = s ? (s.phone || '') : '';
+  document.getElementById('supplier-notes').value = s ? (s.notes || '') : '';
+  document.getElementById('supplier-active').checked = s ? !!s.is_active : true;
+  const hint = document.getElementById('supplier-rename-hint');
+  hint.style.display = s && s.rma_count ? '' : 'none';
+  hint.innerText = s && s.rma_count ? `Renommer ce fournisseur met aussi à jour ses ${s.rma_count} RMA.` : '';
+  document.getElementById('supplier-modal').classList.add('active');
+}
+
+function closeSupplierModal() { document.getElementById('supplier-modal').classList.remove('active'); }
+
+async function saveSupplier() {
+  const id = document.getElementById('supplier-id').value;
+  const name = document.getElementById('supplier-name').value.trim();
+  if (!name) return showNotification('Nom requis', 'warning');
+  const body = {
+    name,
+    color: document.getElementById('supplier-color').value,
+    sort_order: parseInt(document.getElementById('supplier-order').value, 10) || 0,
+    email: document.getElementById('supplier-email').value.trim(),
+    phone: document.getElementById('supplier-phone').value.trim(),
+    notes: document.getElementById('supplier-notes').value.trim(),
+    is_active: document.getElementById('supplier-active').checked,
+  };
+  try {
+    const res = await fetch(id ? `/api/suppliers/${id}` : '/api/suppliers', {
+      method: id ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return showNotification(data.error || 'Erreur', 'error');
+    closeSupplierModal();
+    loadSuppliers();
+    showNotification(data.rmas_renamed ? `Fournisseur enregistré (${data.rmas_renamed} RMA mis à jour)` : 'Fournisseur enregistré', 'success');
+  } catch { showNotification('Erreur réseau', 'error'); }
+}
+
+async function deleteSupplier(id) {
+  const s = suppliers.find(x => x.id === id);
+  if (s && s.rma_count > 0) {
+    return showNotification(`« ${s.name} » est utilisé par ${s.rma_count} RMA : désactivez-le plutôt.`, 'warning');
+  }
+  const ok = await confirmDelete(s ? `le fournisseur « ${s.name} »` : 'ce fournisseur');
+  if (!ok) return;
+  const res = await fetch(`/api/suppliers/${id}`, { method: 'DELETE' });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) { loadSuppliers(); showNotification('Fournisseur supprimé', 'success'); }
+  else showNotification(data.error || 'Erreur', 'error');
 }
 
 // ========== MATERIALS ==========
