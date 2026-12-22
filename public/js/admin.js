@@ -51,6 +51,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   safeAddListener('save-device-type-btn', 'click', saveDeviceType);
   safeAddListener('add-ticket-category-btn', 'click', openTicketCategoryModal);
   safeAddListener('save-ticket-category-btn', 'click', saveTicketCategory);
+
+  // DÉPLACEMENTS
+  safeAddListener('add-travel-zone-btn', 'click', () => openTravelZoneModal());
+  safeAddListener('save-travel-zone-btn', 'click', saveTravelZone);
   
   // EQUIPEMENTS
   safeAddListener('add-equipment-btn', 'click', () => openEquipmentModal());
@@ -197,6 +201,7 @@ function setupTabs() {
       if (target) target.classList.add('active');
 
       if (btn.dataset.tab === 'contract-prices') loadContractPrices();
+      if (btn.dataset.tab === 'travel-zones') loadTravelZones();
       if (btn.dataset.tab === 'materials') { loadMaterials(); loadBexioStatus(); }
       if (btn.dataset.tab === 'logs') loadLogs(); // ← AJOUTE CETTE LIGNE
     });
@@ -1006,6 +1011,108 @@ async function deleteContractPrice(id) {
       if (window.toast) toast.success('Tarif supprimé', '');
     }
   } catch (e) { console.error(e); }
+}
+
+// ========== DÉPLACEMENTS (frais par zone) ==========
+const TZ_CANTONS = ['AG','AI','AR','BE','BL','BS','FR','GE','GL','GR','JU','LU','NE',
+                    'NW','OW','SG','SH','SO','SZ','TG','TI','UR','VD','VS','ZG','ZH'];
+let travelZones = [];
+
+function fmtChf(n) { return (Number(n) || 0).toFixed(2); }
+
+async function loadTravelZones() {
+  const tbody = document.getElementById('travel-zones-tbody');
+  try {
+    const res = await fetch('/api/travel-zones');
+    if (!res.ok) throw new Error();
+    travelZones = await res.json();
+  } catch {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center" style="padding:32px;color:var(--color-danger)">Erreur de chargement</td></tr>';
+    return;
+  }
+  tbody.innerHTML = travelZones.length ? travelZones.map(z => `
+    <tr>
+      <td><strong>${escapeHtml(z.label)}</strong></td>
+      <td style="text-align:right;white-space:nowrap">${fmtChf(z.amount)}</td>
+      <td><div class="tz-cantons">${z.cantons.length
+        ? z.cantons.map(c => `<span class="badge badge-secondary">${escapeHtml(c)}</span>`).join('')
+        : '<span style="color:var(--text-tertiary)">Aucun</span>'}</div></td>
+      <td style="text-align:right">
+        <div style="display:flex;gap:4px;justify-content:flex-end">
+          <button class="btn-icon-sm" onclick="openTravelZoneModal(${z.id})" title="Modifier"><i class="fas fa-pen"></i></button>
+          <button class="btn-icon-sm btn-icon-danger" onclick="deleteTravelZone(${z.id})" title="Supprimer"><i class="fas fa-trash"></i></button>
+        </div>
+      </td>
+    </tr>`).join('')
+    : '<tr><td colspan="4" class="text-center" style="padding:32px;color:var(--text-tertiary)">Aucune zone</td></tr>';
+
+  const taken = new Set(travelZones.flatMap(z => z.cantons));
+  const free = TZ_CANTONS.filter(c => !taken.has(c));
+  const warn = document.getElementById('travel-zones-unassigned');
+  warn.style.display = free.length ? '' : 'none';
+  warn.innerHTML = free.length
+    ? `<i class="fas fa-exclamation-triangle"></i> Sans zone (aucun montant proposé dans les rapports) : ${free.join(', ')}`
+    : '';
+}
+
+function openTravelZoneModal(id = null) {
+  const z = id ? travelZones.find(x => x.id === id) : null;
+  document.getElementById('travel-zone-modal-title').innerText = z ? 'Modifier la zone' : 'Nouvelle zone';
+  document.getElementById('travel-zone-id').value = z ? z.id : '';
+  document.getElementById('travel-zone-label').value = z ? z.label : '';
+  document.getElementById('travel-zone-amount').value = z ? z.amount : '';
+  document.getElementById('travel-zone-order').value = z
+    ? z.sort_order
+    : (Math.max(0, ...travelZones.map(t => t.sort_order || 0)) + 1);
+
+  // Cantons déjà rattachés à une autre zone : grisés
+  const owner = {};
+  travelZones.forEach(t => { if (!z || t.id !== z.id) t.cantons.forEach(c => { owner[c] = t.label; }); });
+  const mine = new Set(z ? z.cantons : []);
+  document.getElementById('travel-zone-cantons').innerHTML = TZ_CANTONS.map(c => {
+    const other = owner[c];
+    return `<label class="${other ? 'taken' : ''}" title="${other ? 'Déjà dans ' + escapeHtml(other) : ''}">
+      <input type="checkbox" value="${c}" ${mine.has(c) ? 'checked' : ''} ${other ? 'disabled' : ''}> ${c}</label>`;
+  }).join('');
+
+  document.getElementById('travel-zone-modal').classList.add('active');
+}
+
+function closeTravelZoneModal() { document.getElementById('travel-zone-modal').classList.remove('active'); }
+
+async function saveTravelZone() {
+  const id = document.getElementById('travel-zone-id').value;
+  const label = document.getElementById('travel-zone-label').value.trim();
+  const amountRaw = document.getElementById('travel-zone-amount').value;
+  if (!label) return showNotification('Libellé requis', 'warning');
+  if (amountRaw === '' || isNaN(parseFloat(amountRaw)) || parseFloat(amountRaw) < 0) return showNotification('Montant invalide', 'warning');
+  const body = {
+    label,
+    amount: parseFloat(amountRaw),
+    sort_order: parseInt(document.getElementById('travel-zone-order').value, 10) || 0,
+    cantons: [...document.querySelectorAll('#travel-zone-cantons input:checked')].map(i => i.value),
+  };
+  try {
+    const res = await fetch(id ? `/api/travel-zones/${id}` : '/api/travel-zones', {
+      method: id ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return showNotification(data.error || 'Erreur', 'error');
+    closeTravelZoneModal();
+    loadTravelZones();
+    showNotification('Zone enregistrée', 'success');
+  } catch { showNotification('Erreur réseau', 'error'); }
+}
+
+async function deleteTravelZone(id) {
+  const z = travelZones.find(x => x.id === id);
+  const ok = await confirmDelete(z ? `la zone « ${z.label} »` : 'cette zone');
+  if (!ok) return;
+  const res = await fetch(`/api/travel-zones/${id}`, { method: 'DELETE' });
+  if (res.ok) { loadTravelZones(); showNotification('Zone supprimée', 'success'); }
+  else showNotification('Erreur', 'error');
 }
 
 // ========== MATERIALS ==========

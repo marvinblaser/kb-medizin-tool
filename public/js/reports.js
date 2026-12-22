@@ -1,12 +1,19 @@
 // public/js/reports.js
 
 // CONFIGURATION
-const TRAVEL_ZONES = {
-  50: ["BS", "BL"],
-  75: ["AG", "SO", "JU"],
-  125: ["SH", "ZH", "BE", "LU", "NE", "FR", "ZG", "UR", "OW", "NW", "SZ"],
-  200: ["GE", "VD", "VS", "TI", "GR", "SG", "GL", "TG", "AI", "AR"],
-};
+// Frais de déplacement par zone : gérés dans Admin > Déplacements (table travel_zones)
+let TRAVEL_ZONES = []; // [{ id, label, amount, cantons: ["BS", ...] }]
+async function loadTravelZones() {
+  try {
+    const res = await fetch("/api/travel-zones");
+    if (res.ok) TRAVEL_ZONES = await res.json();
+  } catch (e) { console.error("Zones de déplacement indisponibles", e); }
+}
+function travelAmountForCanton(canton) {
+  if (!canton) return null;
+  const z = TRAVEL_ZONES.find((t) => (t.cantons || []).includes(canton));
+  return z ? Number(z.amount) : null;
+}
 const HOURLY_RATE = 160; // Tarif horaire en CHF (Modifiez cette valeur selon vos tarifs)
 let currentPage = 1;
 let currentStatusFilter = "draft";
@@ -27,7 +34,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   await updateBadges();
 
   // Chargements initiaux
-  await Promise.all([loadClients(), loadTechnicians(), loadMaterials()]);
+  await Promise.all([loadClients(), loadTechnicians(), loadMaterials(), loadTravelZones()]);
   populateFilterSelects();
 
   // --- LOGIQUE DE REDIRECTION ---
@@ -1680,13 +1687,7 @@ function updateTravelCost() {
       return;
   }
 
-  let p = null;
-  for (const [pr, cs] of Object.entries(TRAVEL_ZONES)) {
-    if (cs.includes(sel)) {
-      p = parseInt(pr);
-      break;
-    }
-  }
+  const p = travelAmountForCanton(sel);
   
   // 2. On suggère le prix de base du canton
   if (p !== null) {

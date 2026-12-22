@@ -1230,6 +1230,12 @@ body .linked-report-add select {
   body #tab-logs .erp-table-wrapper th:nth-child(4), body #tab-logs .erp-table-wrapper td:nth-child(4) {
     display: none;
   }
+  /* Déplacements : la 4e colonne porte les actions, on la garde */
+  body #tab-travel-zones .erp-table-wrapper th:nth-child(4), body #tab-travel-zones .erp-table-wrapper td:nth-child(4) {
+    display: table-cell;
+    width: 76px;
+  }
+  body #tab-travel-zones .erp-table-wrapper th:nth-child(2) { width: 22%; }
   /* Tarifs contrats : trop de colonnes, on laisse le scroll interne */
   body #tab-contract-prices .erp-table-wrapper table {
     table-layout: auto;

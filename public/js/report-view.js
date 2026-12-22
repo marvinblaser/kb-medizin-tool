@@ -171,8 +171,13 @@ function updateTitleFromList(typesList) {
 // --- CHARGEMENT DU RAPPORT ---
 async function loadReport(id) {
     try {
-        const res = await fetch(`/api/reports/${id}`);
+        // Zones de déplacement (Admin > Déplacements), en parallèle du rapport
+        const [res, tzRes] = await Promise.all([
+            fetch(`/api/reports/${id}`),
+            fetch('/api/travel-zones').catch(() => null),
+        ]);
         const data = await res.json();
+        window._travelZones = (tzRes && tzRes.ok) ? await tzRes.json().catch(() => []) : [];
 
         updateDayNames(data.language || 'fr');
 
@@ -367,26 +372,15 @@ async function loadReport(id) {
         
         const travelInc = (data.travel_included === 1 || data.travel_included === true || data.travel_included === "true");
         
-        // --- NOUVEAUTÉ : Dictionnaire des zones pour le PDF ---
-        const TRAVEL_ZONES = {
-          50: ["BS", "BL"],
-          75: ["AG", "SO", "JU"],
-          125: ["SH", "ZH", "BE", "LU", "NE", "FR", "ZG", "UR", "OW", "NW", "SZ"],
-          200: ["GE", "VD", "VS", "TI", "GR", "SG", "GL", "TG", "AI", "AR"]
-        };
-        
-        // On retrouve le prix de base théorique grâce au Canton (ex: "Biel (BE)" -> "BE")
+        // On retrouve le prix de base théorique grâce au Canton (ex: "Biel (BE)" -> "BE"),
+        // uniquement si le rapport n'a pas de montant enregistré. Zones : Admin > Déplacements.
         let baseTravelPrice = data.travel_costs || 0;
         if (!baseTravelPrice && data.travel_location) {
             const match = data.travel_location.match(/\(([A-Z]{2})\)$/);
             if (match) {
                 const canton = match[1];
-                for (const [priceStr, cantons] of Object.entries(TRAVEL_ZONES)) {
-                    if (cantons.includes(canton)) {
-                        baseTravelPrice = parseInt(priceStr);
-                        break;
-                    }
-                }
+                const zone = (window._travelZones || []).find(z => (z.cantons || []).includes(canton));
+                if (zone) baseTravelPrice = Number(zone.amount);
             }
         }
 
