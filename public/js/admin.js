@@ -11,8 +11,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const kbHl = kbParams.get('hl');
   if (kbTab) {
     window.history.replaceState({}, document.title, '/admin.html');
-    const tabBtn = document.querySelector(`#admin-tabs .nav-text-btn[data-tab="${kbTab}"]`);
+    // Ancien onglet « Types » : désormais un sous-onglet du Catalogue
+    const isDeviceTypes = kbTab === 'device-types';
+    const tabBtn = document.querySelector(`#admin-tabs .nav-text-btn[data-tab="${isDeviceTypes ? 'equipment' : kbTab}"]`);
     if (tabBtn && tabBtn.style.display !== 'none') tabBtn.click();
+    if (isDeviceTypes) switchCatalogueSub('types');
     if (kbTab === 'materials' && kbHl) {
       setTimeout(() => {
         const row = document.querySelector(`#materials-tbody tr[data-mid="${kbHl}"]`);
@@ -189,12 +192,28 @@ async function checkAuth() {
   } catch { window.location.href = '/login.html'; }
 }
 
+// Sous-onglets du Catalogue : Modèles / Types d'appareils
+function switchCatalogueSub(name) {
+  document.querySelectorAll('#tab-equipment .sub-tab-btn').forEach(b => {
+    const on = b.dataset.sub === name;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('#tab-equipment .sub-panel').forEach(p => {
+    p.classList.toggle('active', p.id === `eq-sub-${name}`);
+  });
+}
+
 function setupTabs() {
+  document.querySelectorAll('#tab-equipment .sub-tab-btn').forEach(b =>
+    b.addEventListener('click', () => switchCatalogueSub(b.dataset.sub)));
   const btns = document.querySelectorAll('#admin-tabs .nav-text-btn');
   btns.forEach(btn => {
     btn.addEventListener('click', () => {
       btns.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
+      // Mobile : la bande d'onglets défile horizontalement, on garde l'onglet actif visible
+      btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       document.querySelectorAll('.view-section').forEach(c => c.classList.remove('active'));
       const targetId = `tab-${btn.dataset.tab}`;
       const target = document.getElementById(targetId);
@@ -293,8 +312,8 @@ async function loadRoles() {
   <tr>
     <td><strong>${escapeHtml(role.name)}</strong></td>
     <td><code style="font-size:12px;color:var(--text-tertiary);">${role.slug}</code></td>
-    <td style="font-size:12px;color:var(--text-secondary);">${role.permissions || '—'}</td>
-    <td style="text-align:right;">
+    <td class="cell-break" style="font-size:12px;color:var(--text-secondary);">${escapeHtml((role.permissions || '—').split(',').join(', '))}</td>
+    <td class="col-actions"><div class="table-actions">
       <button class="btn-icon-sm btn-icon-primary"
         onclick="openRoleModal('${role.slug}','${escapeHtml(role.name)}','${role.permissions||''}')"
         title="Modifier"><i class="fas fa-pen"></i></button>
@@ -302,7 +321,7 @@ async function loadRoles() {
         <button class="btn-icon-sm btn-icon-danger"
           onclick="deleteRole('${role.slug}')"
           title="Supprimer"><i class="fas fa-trash"></i></button>` : ''}
-    </td>
+    </div></td>
   </tr>`).join('');
     const select = document.getElementById('user-role');
     if (select) select.innerHTML = roles.map(r => `<option value="${r.slug}">${r.name}</option>`).join('');
@@ -373,7 +392,7 @@ async function loadLogs(category = 'all') {
         <td style="font-size:var(--text-sm);color:var(--text-secondary);">
           ${escapeHtml(l.entity || '—')}${l.entity_id ? `<span style="color:var(--text-tertiary);"> #${l.entity_id}</span>` : ''}
         </td>
-        <td style="font-size:var(--text-xs);color:var(--text-secondary);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+        <td class="cell-ellipsis" style="font-size:var(--text-xs);color:var(--text-secondary);">
           ${escapeHtml(l.details || '—')}
         </td>
       </tr>`;
@@ -395,8 +414,8 @@ async function loadUsers() {
         : '—';
       return `
       <tr>
-        <td><strong>${escapeHtml(u.name)}</strong></td>
-        <td style="color:var(--text-secondary);font-size:var(--text-sm);">${escapeHtml(u.email)}</td>
+        <td><strong>${escapeHtml(u.name)}</strong><div class="u-email-mobile">${escapeHtml(u.email)}</div></td>
+        <td class="cell-break" style="color:var(--text-secondary);font-size:var(--text-sm);">${escapeHtml(u.email)}</td>
         <td><span class="badge badge-secondary">${escapeHtml(u.role)}</span></td>
         <td style="font-size:var(--text-sm);color:var(--text-secondary);">${escapeHtml(u.phone || '—')}</td>
         <td>
@@ -407,14 +426,14 @@ async function loadUsers() {
           </span>
         </td>
         <td style="font-size:var(--text-xs);color:var(--text-tertiary);">${lastLogin}</td>
-        <td style="text-align:right;">
+        <td class="col-actions"><div class="table-actions">
           <button class="btn-icon-sm btn-icon-primary" onclick="openUserModal(${u.id})" title="Modifier">
             <i class="fas fa-pen"></i></button>
           <button class="btn-icon-sm btn-icon-warning" onclick="openResetModal(${u.id})" title="Réinitialiser MDP">
             <i class="fas fa-key"></i></button>
           <button class="btn-icon-sm btn-icon-danger" onclick="deleteUser(${u.id})" title="Supprimer l'utilisateur">
             <i class="fas fa-trash"></i></button>
-        </td>
+        </div></td>
       </tr>`;
     }).join('');
       } catch(e) { console.error(e); }
@@ -491,7 +510,7 @@ function openResetModal(id){document.getElementById('reset-user-id').value=id;do
 async function confirmResetPassword(){const id=document.getElementById('reset-user-id').value;const password=document.getElementById('new-password').value;if(password.length<6)return showNotification('Trop court','warning');const res=await fetch(`/api/admin/users/${id}/reset-password`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});if(res.ok){showNotification('Réinitialisé','success');closeResetModal();}else{showNotification('Erreur','error');}}
 
 // ========== SECTORS, DEVICES ==========
-async function loadSectors(){const r=await fetch('/api/admin/sectors');const d=await r.json();document.getElementById('sectors-tbody').innerHTML=d.map(s=>`<tr><td><strong>${escapeHtml(s.name)}</strong></td><td>${s.slug}</td><td style="text-align:right"><button class="btn-icon-sm btn-icon-danger" onclick="deleteSector(${s.id})"><i class="fas fa-trash"></i></button></td></tr>`).join('');updateSelectOptions('equipment-type',d);}
+async function loadSectors(){const r=await fetch('/api/admin/sectors');const d=await r.json();document.getElementById('sectors-tbody').innerHTML=d.map(s=>`<tr><td><strong>${escapeHtml(s.name)}</strong></td><td>${escapeHtml(s.slug)}</td><td class="col-actions"><div class="table-actions"><button class="btn-icon-sm btn-icon-danger" onclick="deleteSector(${s.id})" title="Supprimer"><i class="fas fa-trash"></i></button></div></td></tr>`).join('');updateSelectOptions('equipment-type',d);}
 function openSectorModal(){document.getElementById('sector-name').value='';document.getElementById('sector-modal').classList.add('active');}
 async function saveSector(){const n=document.getElementById('sector-name').value;if(!n)return;await fetch('/api/admin/sectors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});closeSectorModal();loadSectors();}
 async function deleteSector(id) {
@@ -500,7 +519,7 @@ async function deleteSector(id) {
     await fetch(`/api/admin/sectors/${id}`, { method: 'DELETE' });
     loadSectors();
 }
-async function loadDeviceTypes(){const r=await fetch('/api/admin/device-types');const d=await r.json();document.getElementById('device-types-tbody').innerHTML=d.map(t=>`<tr><td><strong>${escapeHtml(t.name)}</strong></td><td style="text-align:right"><button class="btn-icon-sm btn-icon-danger" onclick="deleteDeviceType(${t.id})"><i class="fas fa-trash"></i></button></td></tr>`).join('');updateSelectOptions('equipment-device-type',d);}
+async function loadDeviceTypes(){const r=await fetch('/api/admin/device-types');const d=await r.json();document.getElementById('device-types-tbody').innerHTML=d.map(t=>`<tr><td><strong>${escapeHtml(t.name)}</strong></td><td class="col-actions"><div class="table-actions"><button class="btn-icon-sm btn-icon-danger" onclick="deleteDeviceType(${t.id})" title="Supprimer"><i class="fas fa-trash"></i></button></div></td></tr>`).join('');updateSelectOptions('equipment-device-type',d);}
 function openDeviceTypeModal(){document.getElementById('device-type-name').value='';document.getElementById('device-type-modal').classList.add('active');}
 async function saveDeviceType(){const n=document.getElementById('device-type-name').value;if(!n)return;await fetch('/api/admin/device-types',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});closeDeviceTypeModal();loadDeviceTypes();}
 async function deleteDeviceType(id) {
@@ -510,7 +529,7 @@ async function deleteDeviceType(id) {
     loadDeviceTypes();
 }
 
-async function loadTicketCategories(){const r=await fetch('/api/admin/ticket-categories');const d=await r.json();document.getElementById('ticket-categories-tbody').innerHTML=d.map(t=>`<tr><td><strong>${escapeHtml(t.name)}</strong></td><td style="text-align:right"><button class="btn-icon-sm btn-icon-danger" onclick="deleteTicketCategory(${t.id})"><i class="fas fa-trash"></i></button></td></tr>`).join('');}
+async function loadTicketCategories(){const r=await fetch('/api/admin/ticket-categories');const d=await r.json();document.getElementById('ticket-categories-tbody').innerHTML=d.map(t=>`<tr><td><strong>${escapeHtml(t.name)}</strong></td><td class="col-actions"><div class="table-actions"><button class="btn-icon-sm btn-icon-danger" onclick="deleteTicketCategory(${t.id})" title="Supprimer"><i class="fas fa-trash"></i></button></div></td></tr>`).join('');}
 function openTicketCategoryModal(){document.getElementById('ticket-category-name').value='';document.getElementById('ticket-category-modal').classList.add('active');}
 function closeTicketCategoryModal(){document.getElementById('ticket-category-modal').classList.remove('active');}
 async function saveTicketCategory(){const n=document.getElementById('ticket-category-name').value;if(!n)return;await fetch('/api/admin/ticket-categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});closeTicketCategoryModal();loadTicketCategories();}
@@ -540,10 +559,10 @@ async function loadEquipment() {
         <td>${escapeHtml(e.brand)}</td>
         <td>${escapeHtml(e.device_type||'-')}</td>
         <td><span class="badge badge-secondary">${escapeHtml(e.type)}</span></td>
-        <td style="text-align:right">
+        <td class="col-actions">
             <div class="table-actions">
-                <button class="btn-icon-sm btn-icon-primary" onclick="openEquipmentModal(${e.id})"><i class="fas fa-pen"></i></button>
-                <button class="btn-icon-sm btn-icon-danger" onclick="deleteEquipment(${e.id})"><i class="fas fa-trash"></i></button>
+                <button class="btn-icon-sm btn-icon-primary" onclick="openEquipmentModal(${e.id})" title="Modifier"><i class="fas fa-pen"></i></button>
+                <button class="btn-icon-sm btn-icon-danger" onclick="deleteEquipment(${e.id})" title="Supprimer"><i class="fas fa-trash"></i></button>
             </div>
         </td>
       </tr>`;
@@ -719,18 +738,18 @@ function renderContractPrices() {
           color:var(--color-primary)">
           ${r.product_code || '—'}
         </td>
-        <td style="padding:10px 14px;text-align:right;font-weight:700;color:var(--text-primary)">
+        <td class="col-num" style="padding:10px 14px;font-weight:700;color:var(--text-primary)">
           ${parseFloat(r.price || 0).toFixed(2)}
         </td>
         <td style="padding:10px 14px;font-size:var(--text-xs);color:var(--text-tertiary)">
           ${r.notes || '—'}
         </td>
-        <td style="padding:10px 14px;text-align:right">
+        <td class="col-actions" style="padding:10px 14px">
           <div class="table-actions">
-            <button class="btn btn-secondary btn-sm" onclick="openContractPriceModal(${r.id})">
+            <button class="btn-icon-sm btn-icon-primary" onclick="openContractPriceModal(${r.id})" title="Modifier">
               <i class="fas fa-pen"></i>
             </button>
-            <button class="btn btn-danger btn-sm" onclick="deleteContractPrice(${r.id})">
+            <button class="btn-icon-sm btn-icon-danger" onclick="deleteContractPrice(${r.id})" title="Supprimer">
               <i class="fas fa-trash"></i>
             </button>
           </div>
@@ -1033,12 +1052,12 @@ async function loadTravelZones() {
   tbody.innerHTML = travelZones.length ? travelZones.map(z => `
     <tr>
       <td><strong>${escapeHtml(z.label)}</strong></td>
-      <td style="text-align:right;white-space:nowrap">${fmtChf(z.amount)}</td>
+      <td class="col-num">${fmtChf(z.amount)}</td>
       <td><div class="tz-cantons">${z.cantons.length
         ? z.cantons.map(c => `<span class="badge badge-secondary">${escapeHtml(c)}</span>`).join('')
         : '<span style="color:var(--text-tertiary)">Aucun</span>'}</div></td>
-      <td style="text-align:right">
-        <div style="display:flex;gap:4px;justify-content:flex-end">
+      <td class="col-actions">
+        <div class="table-actions">
           <button class="btn-icon-sm" onclick="openTravelZoneModal(${z.id})" title="Modifier"><i class="fas fa-pen"></i></button>
           <button class="btn-icon-sm btn-icon-danger" onclick="deleteTravelZone(${z.id})" title="Supprimer"><i class="fas fa-trash"></i></button>
         </div>
@@ -1132,13 +1151,13 @@ async function loadMaterials() {
              </span>`
           : ''}
       </td>
-      <td>${parseFloat(m.unit_price).toFixed(2)} CHF</td>
-      <td style="text-align:right">
+      <td class="col-num">${parseFloat(m.unit_price).toFixed(2)} CHF</td>
+      <td class="col-actions">
         <div class="table-actions">
-          <button class="btn-icon-sm btn-icon-primary" onclick="openMaterialModal(${m.id})">
+          <button class="btn-icon-sm btn-icon-primary" onclick="openMaterialModal(${m.id})" title="Modifier">
             <i class="fas fa-pen"></i>
           </button>
-          <button class="btn-icon-sm btn-icon-danger" onclick="deleteMaterial(${m.id})">
+          <button class="btn-icon-sm btn-icon-danger" onclick="deleteMaterial(${m.id})" title="Supprimer">
             <i class="fas fa-trash"></i>
           </button>
         </div>

@@ -1210,31 +1210,52 @@ body .linked-report-add select {
     overflow-wrap: anywhere;
     padding: 8px 6px !important;
   }
+  /* La règle générique « .erp-table td:nth-child(4) { display:none } » masquait la
+     colonne Actions de Rôles et Matériel (4e colonne) : on la rétablit dans l'admin,
+     puis chaque onglet masque explicitement ses colonnes secondaires. */
+  body .view-section .erp-table-wrapper th:nth-child(4),
+  body .view-section .erp-table-wrapper td:nth-child(4) {
+    display: table-cell;
+  }
+  /* Colonne Actions : largeur fixe (en mise en page fixe, width:1% l'écraserait) */
+  body .view-section .erp-table-wrapper th.col-actions { width: 100px; }
+  body .view-section .erp-table-wrapper td.col-actions .table-actions { gap: 4px; }
   /* Utilisateurs */
   body #tab-users .erp-table-wrapper th:nth-child(4), body #tab-users .erp-table-wrapper td:nth-child(4),
   body #tab-users .erp-table-wrapper th:nth-child(5), body #tab-users .erp-table-wrapper td:nth-child(5),
   body #tab-users .erp-table-wrapper th:nth-child(6), body #tab-users .erp-table-wrapper td:nth-child(6) {
     display: none;
   }
-  body #tab-users .erp-table-wrapper th:nth-child(1) { width: 30%; }
-  body #tab-users .erp-table-wrapper th:nth-child(2) { width: 34%; }
-  body #tab-users .erp-table-wrapper th:nth-child(3) { width: 16%; }
-  body #tab-users .erp-table-wrapper th:nth-child(7) { width: 20%; font-size: 0 !important; }
-  /* Catalogue équipements */
-  body #tab-equipment .erp-table-wrapper th:nth-child(3), body #tab-equipment .erp-table-wrapper td:nth-child(3),
-  body #tab-equipment .erp-table-wrapper th:nth-child(4), body #tab-equipment .erp-table-wrapper td:nth-child(4) {
+  /* Utilisateurs : Nom (+ email dessous, cf. .u-email-mobile) / Actions — 3 boutons de 44px à loger */
+  body #tab-users .erp-table-wrapper th:nth-child(2), body #tab-users .erp-table-wrapper td:nth-child(2),
+  body #tab-users .erp-table-wrapper th:nth-child(3), body #tab-users .erp-table-wrapper td:nth-child(3) {
     display: none;
   }
-  body #tab-equipment .erp-table-wrapper th:nth-child(5) { width: 22%; font-size: 0 !important; }
-  /* Logs */
+  body #tab-users .erp-table-wrapper th:nth-child(7) { width: 148px; font-size: 0 !important; }
+  /* Rôles : Nom / Slug / Actions */
+  body #tab-roles .erp-table-wrapper th:nth-child(3), body #tab-roles .erp-table-wrapper td:nth-child(3) {
+    display: none;
+  }
+  /* Catalogue > Modèles : Modèle / Marque / Actions */
+  body #eq-sub-models .erp-table-wrapper th:nth-child(3), body #eq-sub-models .erp-table-wrapper td:nth-child(3),
+  body #eq-sub-models .erp-table-wrapper th:nth-child(4), body #eq-sub-models .erp-table-wrapper td:nth-child(4) {
+    display: none;
+  }
+  /* Matériel : Nom / Prix / Actions */
+  body #tab-materials .erp-table-wrapper th:nth-child(2), body #tab-materials .erp-table-wrapper td:nth-child(2) {
+    display: none;
+  }
+  body #tab-materials .erp-table-wrapper th:nth-child(3) { width: 92px; }
+  /* Logs : Date / Utilisateur / Détail (les largeurs en ligne des <th> ne tenaient pas sur 301px) */
+  body #tab-logs .erp-table-wrapper th:nth-child(3), body #tab-logs .erp-table-wrapper td:nth-child(3),
   body #tab-logs .erp-table-wrapper th:nth-child(4), body #tab-logs .erp-table-wrapper td:nth-child(4) {
     display: none;
   }
-  /* Déplacements : la 4e colonne porte les actions, on la garde */
-  body #tab-travel-zones .erp-table-wrapper th:nth-child(4), body #tab-travel-zones .erp-table-wrapper td:nth-child(4) {
-    display: table-cell;
-    width: 76px;
-  }
+  body #tab-logs .erp-table-wrapper th:nth-child(1) { width: 88px !important; }
+  body #tab-logs .erp-table-wrapper th:nth-child(2) { width: 30% !important; }
+  body #tab-logs .erp-table-wrapper th:nth-child(5) { width: auto !important; }
+  body #tab-logs .erp-table-wrapper td:nth-child(1) { white-space: normal !important; }
+  /* Déplacements : Zone / Montant / Cantons / Actions */
   body #tab-travel-zones .erp-table-wrapper th:nth-child(2) { width: 22%; }
   /* Tarifs contrats : trop de colonnes, on laisse le scroll interne */
   body #tab-contract-prices .erp-table-wrapper table {
