@@ -556,6 +556,34 @@
     .map-filter-btn:hover { background: var(--bg-secondary); color: var(--text-primary); }
     .map-filter-btn.active { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
 
+    /* Couche tickets sur la carte (bouton = légende + interrupteur) */
+    .map-layer-btn { margin-left: 6px; }
+    .map-layer-btn.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+    .map-ticket-legend {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 16px; height: 16px; border-radius: 4px; font-size: 9px;
+      background: #7c3aed; color: #fff; border: 1px solid #fff;
+    }
+    /* max-width : neutralise "* { max-width:100% }" (pane Leaflet de largeur 0).
+       z-index : les panes sont forcés en z-index:auto (cf. "Force Leaflet sous les modals"),
+       le z-index négatif posé par Leaflet ferait passer l'icône sous les tuiles. */
+    .leaflet-marker-icon.map-ticket-marker {
+      background: none; border: none;
+      max-width: none !important; z-index: 2 !important;
+    }
+    .map-ticket-marker .mtm-body {
+      position: relative; width: 26px; height: 26px; border-radius: 6px;
+      background: #7c3aed; color: #fff; border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; cursor: pointer; box-sizing: border-box;
+    }
+    .map-ticket-marker .mtm-count {
+      position: absolute; top: -7px; right: -8px; min-width: 16px; height: 16px;
+      padding: 0 4px; border-radius: 8px; border: 1.5px solid #fff; box-sizing: border-box;
+      color: #fff; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center;
+    }
+
     #map {
   height: 500px !important;  /* ← augmente si nécessaire */
   min-height: 400px;

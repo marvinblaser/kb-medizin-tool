@@ -12,6 +12,9 @@ let allMapData    = [];
 let mapMarkers    = [];
 let currentUser   = null;
 let currentFilters = ['all']; // Multi-sélection
+let mapTickets    = [];     // Tickets non clôturés (alimentés par loadTicketsWidget)
+let ticketMarkers = [];
+let showMapTickets = localStorage.getItem('kb-map-tickets') !== '0';
 
 const cityCoords = {
   Aarau:[47.3919,8.0458], Baden:[47.4724,8.3064], Bern:[46.948,7.4474],
@@ -546,6 +549,7 @@ async function loadTicketsWidget() {
 
     const uid     = String(currentUser?.id || '');
     const active  = list.filter(t => t.status !== 'Clôturé');
+    setMapTickets(active);
     const isUrgent = (t) => t.priority === 'Urgente';
     const urgent  = active.filter(isUrgent);
     const unassigned = active.filter(t => !isUrgent(t) && (!t.assigned_ids || t.assigned_ids === ''));
@@ -770,6 +774,9 @@ function initCustomPopup() {
  
   // Bouton fermer
   el.addEventListener('click', e => e.stopPropagation());
+  // Évite que Leaflet capte drag / molette / toucher dans le popup (sélecteur tickets)
+  L.DomEvent.disableClickPropagation(el);
+  L.DomEvent.disableScrollPropagation(el);
  
   const mapContainer = document.getElementById('map');
   mapContainer.style.position = 'relative';
@@ -869,6 +876,12 @@ function showCustomPopup(c, latlng, color, statusLabel, visibleEq) {
     </div>
   `;
  
+  positionCustomPopup(el, latlng, popW);
+}
+
+function positionCustomPopup(el, latlng, popW) {
+  const mapEl = document.getElementById('map');
+  const mapW  = mapEl.offsetWidth;
   // Affiche d'abord pour mesurer la hauteur réelle
   el.style.left    = '-9999px';
   el.style.top     = '-9999px';
@@ -909,6 +922,7 @@ async function loadMapData() {
       } catch { return { ...c, equipment: [] }; }
     }));
     updateMapMarkers();
+    updateTicketMarkers();
   } catch {}
 }
 
@@ -1006,6 +1020,145 @@ mapMarkers.push(marker);
 }
 
 // ══════════════════════════════════════════════════════════════════
+//  CARTE — COUCHE TICKETS
+// ══════════════════════════════════════════════════════════════════
+
+const TICKET_PRIORITY_RANK   = { 'Urgente': 1, 'Haute': 2, 'Normale': 3, 'Basse': 4 };
+const TICKET_PRIORITY_COLORS = { 'Urgente': '#dc2626', 'Haute': '#f59e0b', 'Normale': '#3b82f6', 'Basse': '#94a3b8' };
+const TICKET_STATUS_COLORS   = { 'Ouvert': '#16a34a', 'Bloqué': '#dc2626' };
+const TICKET_LAYER_COLOR     = '#7c3aed';
+
+function setMapTickets(list) {
+  mapTickets = (list || []).filter(t => t.client_id && t.status !== 'Clôturé');
+  updateTicketMarkers();
+}
+
+function updateTicketMarkers() {
+  if (!map) return;
+  ticketMarkers.forEach(m => map.removeLayer(m));
+  ticketMarkers = [];
+  if (!showMapTickets || !mapTickets.length || !allMapData.length) return;
+
+  // Regroupe les tickets par client
+  const byClient = new Map();
+  mapTickets.forEach(t => {
+    const k = String(t.client_id);
+    if (!byClient.has(k)) byClient.set(k, []);
+    byClient.get(k).push(t);
+  });
+
+  allMapData.forEach(c => {
+    const tickets = byClient.get(String(c.id));
+    if (!tickets) return;
+    // Uniquement les vraies coordonnées client (pas de position approximative)
+    const lat = parseFloat(c.latitude), lng = parseFloat(c.longitude);
+    if (!isFinite(lat) || !isFinite(lng)) return;
+
+    tickets.sort((a, b) =>
+      (TICKET_PRIORITY_RANK[a.priority] || 5) - (TICKET_PRIORITY_RANK[b.priority] || 5) ||
+      new Date(b.created_at) - new Date(a.created_at));
+    const top    = tickets[0];
+    const pColor = TICKET_PRIORITY_COLORS[top.priority] || TICKET_PRIORITY_COLORS.Normale;
+
+    const icon = L.divIcon({
+      className: 'map-ticket-marker',
+      html: `<div class="mtm-body"><i class="fas fa-ticket-alt"></i><span class="mtm-count" style="background:${pColor}">${tickets.length}</span></div>`,
+      iconSize:   [26, 26],
+      iconAnchor: [-1, 28], // en haut à droite du point client, sans le masquer
+    });
+
+    const marker = L.marker([lat, lng], {
+      icon,
+      title: `${c.cabinet_name} — ${tickets.length} ticket${tickets.length > 1 ? 's' : ''}`,
+    }).addTo(map);
+    marker.on('click', e => {
+      L.DomEvent.stopPropagation(e);
+      showTicketPopup(c, tickets, L.latLng(lat, lng));
+    });
+    ticketMarkers.push(marker);
+  });
+}
+
+function ticketChip(label, color) {
+  return `<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:3px;
+    background:${color}18;color:${color};border:1px solid ${color}40;white-space:nowrap;">${escHtml(label)}</span>`;
+}
+
+function ticketDetailHtml(t) {
+  const sColor = TICKET_STATUS_COLORS[t.status] || '#64748b';
+  const pColor = TICKET_PRIORITY_COLORS[t.priority] || TICKET_PRIORITY_COLORS.Normale;
+  const status = t.status === 'Bloqué' && t.blocked_reason ? `Bloqué · ${t.blocked_reason}` : (t.status || '—');
+  return `
+    <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:2px;">Ticket #${t.id}</div>
+    <div style="font-size:13px;font-weight:700;color:#1e293b;line-height:1.35;margin-bottom:8px;word-break:break-word;">
+      ${escHtml(t.title || 'Sans titre')}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+      ${ticketChip(status, sColor)}
+      ${ticketChip(t.priority || 'Normale', pColor)}
+    </div>
+    <div style="font-size:12px;color:#475569;display:flex;flex-direction:column;gap:3px;">
+      <div>📅 Créé le ${escHtml(fmtDate(t.created_at))}</div>
+      ${t.assigned_names ? `<div>👤 ${escHtml(t.assigned_names)}</div>` : ''}
+      ${t.eq_name ? `<div>🔧 ${escHtml(t.eq_name)}${t.brand ? ' · ' + escHtml(t.brand) : ''}</div>` : ''}
+    </div>`;
+}
+
+function showTicketPopup(c, tickets, latlng) {
+  const el = document.getElementById('map-custom-popup');
+  if (!el) return;
+  const mapW = document.getElementById('map').offsetWidth;
+  const popW = Math.min(300, mapW - 20);
+  el.style.width = popW + 'px';
+  const n = tickets.length;
+
+  const selector = n > 1 ? `
+    <label for="map-ticket-select" style="display:block;font-size:10px;font-weight:700;text-transform:uppercase;
+      letter-spacing:0.06em;color:#94a3b8;margin-bottom:4px;">Choisir un ticket (${n})</label>
+    <select id="map-ticket-select"
+      style="width:100%;min-height:40px;padding:6px 8px;font-size:16px;color:#1e293b;background:#fff;
+        border:1px solid #cbd5e1;border-radius:4px;margin-bottom:12px;">
+      ${tickets.map((t, i) => `<option value="${i}">#${t.id} — ${escHtml((t.title || 'Sans titre').slice(0, 60))}${t.priority === 'Urgente' ? ' ⚠' : ''}</option>`).join('')}
+    </select>` : '';
+
+  el.innerHTML = `
+    <div style="background:${TICKET_LAYER_COLOR};color:#fff;padding:12px 14px;border-radius:6px 6px 0 0;
+      display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+      <div style="min-width:0;">
+        <div style="font-size:14px;font-weight:700;line-height:1.3;margin-bottom:2px;
+          white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(c.cabinet_name)}</div>
+        <div style="font-size:11px;opacity:0.9;">🎫 ${n} ticket${n > 1 ? 's' : ''} non clôturé${n > 1 ? 's' : ''}</div>
+      </div>
+      <button type="button" onclick="closeCustomPopup()" aria-label="Fermer"
+        style="background:rgba(255,255,255,0.25);border:none;color:#fff;width:28px;height:28px;border-radius:50%;
+          cursor:pointer;font-size:16px;line-height:1;flex-shrink:0;display:flex;align-items:center;justify-content:center;">×</button>
+    </div>
+    <div style="padding:12px 14px;">
+      ${selector}
+      <div id="map-ticket-detail">${ticketDetailHtml(tickets[0])}</div>
+    </div>
+    <div style="padding:10px 14px;border-top:1px solid #f1f5f9;background:#f8fafc;border-radius:0 0 6px 6px;">
+      <a id="map-ticket-link" href="/tickets.html?open=${tickets[0].id}"
+        style="display:block;text-align:center;padding:10px 8px;background:${TICKET_LAYER_COLOR};color:#fff;
+          border-radius:4px;font-size:12px;font-weight:700;text-decoration:none;">→ Ouvrir le ticket #${tickets[0].id}</a>
+    </div>`;
+
+  const sel = el.querySelector('#map-ticket-select');
+  if (sel) {
+    sel.addEventListener('change', () => {
+      const t = tickets[+sel.value];
+      if (!t) return;
+      el.querySelector('#map-ticket-detail').innerHTML = ticketDetailHtml(t);
+      const link = el.querySelector('#map-ticket-link');
+      link.href = `/tickets.html?open=${t.id}`;
+      link.textContent = `→ Ouvrir le ticket #${t.id}`;
+    });
+  }
+
+  positionCustomPopup(el, latlng, popW);
+}
+
+// ══════════════════════════════════════════════════════════════════
 //  FILTRES CARTE (multi-sélection + fantôme)
 // ══════════════════════════════════════════════════════════════════
 
@@ -1022,10 +1175,27 @@ function setupMapFilters() {
     container.appendChild(btn);
   }
 
+  // Bouton couche "Tickets" (indépendant des filtres de statut)
+  if (!container.querySelector('[data-layer="tickets"]')) {
+    const tbtn = document.createElement('button');
+    tbtn.className = 'map-filter-btn map-layer-btn' + (showMapTickets ? ' active' : '');
+    tbtn.dataset.layer = 'tickets';
+    tbtn.title = 'Afficher / masquer les tickets non clôturés';
+    tbtn.innerHTML = '<span class="map-ticket-legend"><i class="fas fa-ticket-alt"></i></span> Tickets';
+    tbtn.addEventListener('click', () => {
+      showMapTickets = !showMapTickets;
+      tbtn.classList.toggle('active', showMapTickets);
+      localStorage.setItem('kb-map-tickets', showMapTickets ? '1' : '0');
+      updateTicketMarkers();
+    });
+    container.appendChild(tbtn);
+  }
+
   container.querySelectorAll('.map-filter-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const val = btn.dataset.filter;
 
+      if (!val) return; // bouton de couche (tickets), géré à part
       if (val === 'all') {
         // Tous → désélectionne tout le reste
         currentFilters = ['all'];
