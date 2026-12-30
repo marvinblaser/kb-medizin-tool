@@ -498,7 +498,54 @@ function buildReportFilterParams() {
   return params;
 }
 
+// Taille des lots : le serveur plafonne chaque réponse à 200 rapports
+const ARCHIVE_BATCH_SIZE = 200;
+// Incrémenté à chaque chargement : une réponse tardive (autre recherche ou autre
+// onglet entre-temps) est ignorée
+let reportsLoadId = 0;
+
+// Début de la période affichée par défaut dans les archives : 1er janvier d'il y a
+// deux ans (en 2028 → 01.01.2026, en 2029 → 01.01.2027)
+function getArchiveWindowStart() {
+  return `${new Date().getFullYear() - 2}-01-01`;
+}
+
+// Limite les archives aux deux dernières années, sauf si on cherche un client
+// (recherche ou filtre) ou une période précise : tout l'historique est alors consulté
+function applyArchiveWindow(params) {
+  const fullHistory = ["search", "client_id", "date_from", "date_to"].some((k) => params.has(k));
+  const start = getArchiveWindowStart();
+  if (!fullHistory) params.set("date_from", start);
+
+  const info = document.getElementById("archive-window-info");
+  if (info) {
+    info.textContent = fullHistory
+      ? "Recherche dans toutes les archives"
+      : `Archives depuis le ${start.split("-").reverse().join(".")}. Pour les plus anciennes, recherchez un client ou une période.`;
+  }
+}
+
+async function fetchAllArchives(params, isStale) {
+  const reports = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    params.set("page", String(page));
+    params.set("limit", String(ARCHIVE_BATCH_SIZE));
+    const res = await fetch(`/api/reports?${params.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    reports.push(...(data.reports || []));
+    totalPages = data.pagination?.totalPages || 1;
+    page++;
+  } while (page <= totalPages && !isStale());
+  return reports;
+}
+
 async function loadReports() {
+  const loadId = ++reportsLoadId;
+  const isStale = () => loadId !== reportsLoadId;
+
   // --- PARTIE 1 : GESTION DES ARCHIVES (Vue Dossiers) ---
   if (currentStatusFilter === "archived") {
     const container = document.getElementById("archives-container");
@@ -506,21 +553,15 @@ async function loadReports() {
       '<div style="grid-column:1/-1; text-align:center; padding:40px; color:var(--neutral-400);"><i class="fas fa-spinner fa-spin fa-2x"></i><p>Chargement des archives...</p></div>';
 
     try {
-        // On force la limite à 1000 pour que tous les dossiers clients soient complets
         const params = buildReportFilterParams();
-        params.set("page", "1");
-        params.set("limit", "1000");
-        const res = await fetch(`/api/reports?${params.toString()}`);
+        applyArchiveWindow(params);
+        const reports = await fetchAllArchives(params, isStale);
+        if (isStale()) return;
 
-        if (!res.ok) return;
-
-        const data = await res.json();
-        lastArchivedReports = data.reports || [];
+        lastArchivedReports = reports;
         renderArchivedFolders(lastArchivedReports);
-
-        if (data.pagination) updatePagination(data.pagination);
-        
     } catch(e) { 
+        if (isStale()) return;
         console.error("Erreur JS:", e);
         container.innerHTML = '<div class="text-center text-danger">Erreur de chargement.</div>';
     }
@@ -534,6 +575,7 @@ async function loadReports() {
     params.set("limit", "25");
     const res = await fetch(`/api/reports?${params.toString()}`);
     const data = await res.json();
+    if (isStale()) return;
     renderReports(data.reports);
     updatePagination(data.pagination);
   } catch (e) {

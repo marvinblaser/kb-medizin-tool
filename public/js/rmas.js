@@ -37,7 +37,8 @@ let hoverTimeout  = null;
 let tooltipCache  = {};
 let tsInstances   = {};
 let charts        = {};
-let currentView   = 'kanban'; // 'kanban' | 'list' | 'dashboard'
+let currentView   = 'kanban'; // 'kanban' | 'list' | 'archives' | 'dashboard'
+const ARCHIVE_STAGE = 'Archives';
 let listSort      = { col: 'created_at', order: 'desc' };
 let rmaFilters    = { search: '', supplier: '', tag: '' };
 
@@ -95,7 +96,9 @@ function initBoard() {
   const board = document.getElementById('kanban-board');
   if (!board) return;
 
+  // La colonne Archives n'est plus affichée dans le Kanban : elle a son onglet dédié
   board.innerHTML = getRmaStages().map((stage, i) => {
+    if (stage === ARCHIVE_STAGE) return '';
     const safeId = stageToId(stage);
     return `
       <div class="kanban-col" data-status="${stage}" data-step="${i}">
@@ -204,7 +207,8 @@ async function loadRmas() {
 function initViewPreference() {
   const saved    = localStorage.getItem('rma_view');
   const isMobile = window.innerWidth <= 768;
-  const view     = isMobile ? 'list' : (saved || 'kanban');
+  // Sur mobile : liste par défaut, mais on reste sur Archives si on y est déjà (rechargement)
+  const view     = isMobile ? (currentView === 'archives' ? 'archives' : 'list') : (saved || 'kanban');
   toggleView(view);
 }
 
@@ -264,8 +268,12 @@ window.clearFilters = function() {
 };
 
 function updateFilterBadge() {
-  const filtered = getFilteredRmas().filter(r => r.status !== 'Archives').length;
-  const total    = allRmas.filter(r => r.status !== 'Archives').length;
+  // En vue Archives, le compteur porte sur les archivés ; ailleurs, sur les actifs
+  const inScope  = currentView === 'archives'
+    ? (r => r.status === ARCHIVE_STAGE)
+    : (r => r.status !== ARCHIVE_STAGE);
+  const filtered = getFilteredRmas().filter(inScope).length;
+  const total    = allRmas.filter(inScope).length;
   const badge    = document.getElementById('filter-active-badge');
   if (!badge) return;
   const isFiltered = filtered !== total;
@@ -280,6 +288,7 @@ function updateFilterBadge() {
 function renderCurrent() {
   if (currentView === 'kanban')    renderRmas();
   if (currentView === 'list')      renderListView();
+  if (currentView === 'archives')  renderArchivesView();
   if (currentView === 'dashboard') loadDashboardStats?.();
 }
 
@@ -418,7 +427,10 @@ window.moveRmaStage = async function(rmaId, direction) {
       rma.status = newStatus;
       tooltipCache  = {};
       renderCurrent();
-      if (window.toast) toast.success('RMA déplacé', `→ ${newStatus}`);
+      if (window.toast) {
+        if (newStatus === ARCHIVE_STAGE) toast.success('RMA archivé', 'Retrouvez-le dans l\'onglet Archives.');
+        else toast.success('RMA déplacé', `→ ${newStatus}`);
+      }
     }
   } catch (e) { console.error(e); }
 };
@@ -431,7 +443,8 @@ function renderListView() {
   const container = document.getElementById('list-view-body');
   if (!container) return;
 
-  const rmas = getFilteredRmas();
+  // Les archivés ont leur propre onglet : on ne les répète pas ici
+  const rmas = getFilteredRmas().filter(r => r.status !== ARCHIVE_STAGE);
 
   // Tri
   const sorted = [...rmas].sort((a, b) => {
@@ -556,6 +569,93 @@ window.listHandleSort = function(col) {
 };
 
 // ══════════════════════════════════════════════════════════════════════════════
+//  VUE ARCHIVES (liste des RMA archivés, plus récents en premier)
+// ══════════════════════════════════════════════════════════════════════════════
+
+function renderArchivesView() {
+  const container = document.getElementById('archives-view-body');
+  const countEl   = document.getElementById('archives-count');
+  if (!container) return;
+
+  const archived = getFilteredRmas()
+    .filter(r => r.status === ARCHIVE_STAGE)
+    .sort((a, b) => (kbParseDate(b.updated_at || b.created_at) || 0) - (kbParseDate(a.updated_at || a.created_at) || 0));
+
+  const totalArchived = allRmas.filter(r => r.status === ARCHIVE_STAGE).length;
+  if (countEl) {
+    countEl.textContent = archived.length === totalArchived
+      ? `${totalArchived} RMA archivé(s)`
+      : `${archived.length} / ${totalArchived} RMA archivé(s)`;
+  }
+
+  if (!archived.length) {
+    container.innerHTML = `
+      <tr><td colspan="7" class="arch-empty">
+        <i class="fas fa-box-archive fa-3x" style="opacity:0.15;display:block;margin-bottom:14px;"></i>
+        ${totalArchived ? 'Aucun RMA archivé ne correspond aux filtres.' : 'Aucun RMA archivé.'}
+      </td></tr>`;
+    updateFilterBadge();
+    return;
+  }
+
+  const dash = '<span style="color:var(--text-tertiary)">—</span>';
+  container.innerHTML = archived.map(r => {
+    const displayNum = r.rma_number || `#${r.id}`;
+    const tagsHtml = (r.tags || []).map(t =>
+      `<span style="background:${t.color}18;color:${t.color};border:1px solid ${t.color}30;
+        font-size:10px;padding:1px 6px;border-radius:2px;white-space:nowrap;">${escapeHtml(t.name)}</span>`
+    ).join(' ');
+    const lastUpdate = r.updated_at || r.created_at;
+    return `
+      <tr class="arch-row" onclick="openRmaDetails(${r.id})">
+        <td data-label="N°" class="arch-num">${escapeHtml(displayNum)}</td>
+        <td data-label="Appareil" class="arch-equip"><div>
+          <div class="arch-equip-name">${escapeHtml(r.equipment_name || 'Appareil non spécifié')}</div>
+          <div class="arch-sub">${escapeHtml(r.brand || '')}${r.serial_number ? ` · SN ${escapeHtml(r.serial_number)}` : ''}</div>
+        </div></td>
+        <td data-label="Client">${escapeHtml(r.cabinet_name || 'Client inconnu')}</td>
+        <td data-label="Fournisseur">${escapeHtml(r.supplier_name || '—')}</td>
+        <td data-label="Mis à jour" style="white-space:nowrap;">${lastUpdate ? kbFormatDate(lastUpdate) : dash}</td>
+        <td data-label="Tags" class="arch-tags"><div>${tagsHtml || dash}</div></td>
+        <td class="arch-actions" onclick="event.stopPropagation()">
+          <button class="btn btn-secondary btn-sm" title="Désarchiver : remettre ce RMA dans le Kanban" aria-label="Désarchiver"
+            onclick="unarchiveRma(${r.id})">
+            <i class="fas fa-box-open"></i><span class="arch-btn-label"> Désarchiver</span>
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
+
+  updateFilterBadge();
+}
+
+// Désarchiver : on remet le RMA à l'étape qui précède « Archives »
+window.unarchiveRma = async function(rmaId) {
+  const rma = allRmas.find(r => r.id === rmaId);
+  if (!rma) return;
+  const stages = getRmaStages();
+  const idx    = stages.indexOf(ARCHIVE_STAGE);
+  const target = (idx > 0 ? stages[idx - 1] : stages.find(s => s !== ARCHIVE_STAGE));
+  if (!target) return;
+  try {
+    const res = await fetch(`/api/rmas/${rmaId}/status`, {
+      method:  'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ status: target })
+    });
+    if (!res.ok) throw new Error('Erreur serveur');
+    rma.status     = target;
+    rma.updated_at = new Date().toISOString();
+    tooltipCache   = {};
+    renderCurrent();
+    if (window.toast) toast.success('RMA désarchivé', `${rma.rma_number || '#' + rma.id} → ${target}`);
+  } catch (e) {
+    console.error(e);
+    if (window.toast) toast.error('Erreur', 'Impossible de désarchiver ce RMA.');
+  }
+};
+
+// ══════════════════════════════════════════════════════════════════════════════
 //  TOGGLE VUE (kanban / liste / dashboard)
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -564,11 +664,13 @@ function toggleView(view) {
   const kanban    = document.getElementById('kanban-board');
   const dashboard = document.getElementById('dashboard-view');
   const listView  = document.getElementById('list-view');
+  const archView  = document.getElementById('archives-view');
   const filterBar = document.getElementById('rma-filter-bar');
 
   if (kanban)    kanban.style.display    = 'none';
   if (dashboard) dashboard.style.display = 'none';
   if (listView)  listView.style.display  = 'none';
+  if (archView)  archView.style.display  = 'none';
 
   document.querySelectorAll('.kb-tab').forEach(b => b.classList.remove('active'));
   document.getElementById(`btn-${view}`)?.classList.add('active');
@@ -581,6 +683,9 @@ function toggleView(view) {
   } else if (view === 'list') {
     if (listView) listView.style.display = '';
     renderListView();
+  } else if (view === 'archives') {
+    if (archView) archView.style.display = '';
+    renderArchivesView();
   } else if (view === 'dashboard') {
     if (dashboard) dashboard.style.display = '';
     loadDashboardStats?.();

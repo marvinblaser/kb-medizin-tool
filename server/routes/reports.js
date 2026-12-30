@@ -96,7 +96,7 @@ router.get('/', requireStaff, async (req, res, next) => {
       LEFT JOIN users u ON r.validator_id = u.id
       LEFT JOIN users a ON r.author_id = a.id
       WHERE ${whereSQL}
-      ORDER BY ${sortColumn} ${sortDirection}, r.created_at DESC LIMIT ? OFFSET ?`;
+      ORDER BY ${sortColumn} ${sortDirection}, r.created_at DESC, r.id DESC LIMIT ? OFFSET ?`;
 
     const rows = await all(sql, [...params, limit, offset]);
     res.json({

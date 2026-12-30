@@ -231,11 +231,13 @@
       flex-shrink: 0;
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
       padding: 10px 2px;
       font-size: var(--text-xs);
       color: var(--text-tertiary);
     }
+    .archive-window-info { margin-left: auto; }
     .archives-sort-bar label { display: flex; align-items: center; gap: 6px; font-weight: var(--font-medium); }
 
     #archives-container {
@@ -747,6 +749,7 @@
           <option value="date_asc">Date la plus ancienne</option>
           <option value="count_desc">Nombre de rapports (+ → -)</option>
         </select>
+        <span id="archive-window-info" class="archive-window-info"></span>
       </div>
       <div id="archives-container" class="folder-grid" style="display:none;overflow-y:auto">
       </div>
